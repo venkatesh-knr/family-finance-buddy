@@ -742,6 +742,10 @@ Its inputs are now named: deposit and bond maturities (built), policy renewals
 (2b), advance-tax instalments (3), EMIs and SIPs (6a). **A scheme maturity is
 not an input until step 6 has one**: the `scheme` column alone carries no date. It
 lands after 2b and 6, and not before either, or it is built twice.
+
+**Designed (29 November 2026), not built:** `docs/design/calendar.md` (CAL-I1 to CAL-I6). A view with no table: `calendarEvents`, a pure function over the dated records, and an agenda
+screen. The inputs that exist today are a deposit or bond maturity, a bond's coupon, a policy's renewal, a recurring rule and an income rule; a card's due, a loan's due day, advance tax and
+scheme maturities join as their dates are recorded. Ten questions are the owner's (its section 9). Order: the document, the boards, the domain tests first, the screen.
 **9. FIRE with the live projection.**
 
 _Partly pulled forward (the FIRE read-out, `docs/design/conformance.md` Departures):_ a corpus
