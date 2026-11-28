@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseQuantity } from '../lib/quantity.ts';
 import type { PlannedPosition, StatedPosition } from '../domain/broker/plan.ts';
-import { existingDisposalOf, existingLotOf, instrumentRow, positionKey, specOfPosition, specOfStated, statedUpdate } from './brokerImport.ts';
+import { existingDisposalOf, existingLotOf, instrumentRow, positionKey, specOfPosition, specOfStated, statedOnRecordOf, statedUpdate } from './brokerImport.ts';
 
 /** What the broker writer puts in the database, said as columns (docs/build-plan.md 7c). The calls themselves are the policies' and the e2e's; these are the rows it builds. */
 
@@ -99,5 +99,17 @@ describe('statedUpdate — the quantity a broker states, with its average price 
 
   it('states a US stock’s price in dollars', () => {
     expect(statedUpdate(stated({ currency: 'USD', averagePrice: '132.5143', quantity: '0.4375' }), 'b')).toMatchObject({ stated_average_price_currency: 'USD', stated_quantity: '0.43750000' });
+  });
+});
+
+describe('statedOnRecordOf — what a holding already states', () => {
+  it('reads the quantity exactly and the day it is as at', () => {
+    expect(statedOnRecordOf({ stated_quantity: '1204.31700000', stated_as_at: '2026-11-19' })).toEqual({ quantity: '1204.317', asOf: '2026-11-19' });
+    expect(statedOnRecordOf({ stated_quantity: '0.43750000', stated_as_at: '2026-11-19' })).toEqual({ quantity: '0.4375', asOf: '2026-11-19' });
+  });
+
+  it('is nothing where nothing is stated, or the day is missing', () => {
+    expect(statedOnRecordOf({ stated_quantity: null, stated_as_at: null })).toBeNull();
+    expect(statedOnRecordOf({ stated_quantity: '5', stated_as_at: null })).toBeNull();
   });
 });

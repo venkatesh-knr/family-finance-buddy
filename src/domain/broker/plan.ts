@@ -68,12 +68,34 @@ export interface PlannedPosition {
   readonly alreadyRecorded: { readonly lots: number; readonly disposals: number };
 }
 
+/**
+ * Why a symbol is refused: nothing for it is written. Kept as facts and not as a sentence, because a preview says what will happen and a result what did (`words.ts` says each).
+ */
+export type Refusal =
+  | {
+      readonly kind: 'pairing';
+      readonly symbol: string;
+      readonly broker: string;
+      readonly quantity: string;
+      readonly soldOn: IsoDate;
+      /** The purchase the broker says the sale came from, and the one first in, first out takes it from. */
+      readonly entryDate: IsoDate;
+      readonly fifoDate: IsoDate;
+    }
+  | { readonly kind: 'no_date'; readonly symbol: string };
+
+/** What is written with a note to check, as facts: a sale the records cannot cover, a purchase from before the rule for it is worked out. */
+export type PlanNote =
+  | { readonly kind: 'no_purchase'; readonly symbol: string; readonly quantity: string; readonly soldOn: IsoDate }
+  | { readonly kind: 'before_2018'; readonly symbol: string; readonly boughtOn: IsoDate };
+
+/** A purchase dated before this day is flagged: the rule for the tax on its sale (the grandfathered cost) is not worked out yet. */
+export const GRANDFATHERING_DAY: IsoDate = '2018-02-01' as IsoDate;
+
 export interface PositionsPlan {
   readonly positions: readonly PlannedPosition[];
-  /** A symbol refused, in a sentence: nothing for it is written. */
-  readonly refusals: readonly string[];
-  /** What is written but worth saying: a sale the records cannot cover. */
-  readonly warnings: readonly string[];
+  readonly refusals: readonly Refusal[];
+  readonly notes: readonly PlanNote[];
 }
 
 interface Buy {
@@ -107,10 +129,10 @@ function samePrice(costA: bigint, quantityA: bigint, costB: bigint, quantityB: b
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-function planPosition(rows: readonly Row[], existing: ExistingPosition | undefined): { readonly position?: PlannedPosition; readonly refusal?: string; readonly warnings: string[] } {
+function planPosition(rows: readonly Row[], existing: ExistingPosition | undefined): { readonly position?: PlannedPosition; readonly refusal?: Refusal; readonly notes: PlanNote[] } {
   const first = rows[0] as Row;
   const broker = BROKER_NAME[first.source];
-  const warnings: string[] = [];
+  const notes: PlanNote[] = [];
   const prior = existing ?? { lots: [], disposals: [] };
 
   // Purchases: covered by a lot already held (same day, same unit price, units to spare), else one new lot, merged with another of the same day and price.
@@ -164,14 +186,17 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
       const wrong = result.parcels.find((parcel) => parcel.disposalId === id && parcel.acquiredOn !== sale.entryDate);
       if (wrong !== undefined) {
         return {
-          refusal: `${first.symbol}: ${broker} says the ${formatQuantity(sale.quantity)} sold on ${sale.date} came from the purchase of ${sale.entryDate}, but first in, first out against what you already hold takes it from ${wrong.acquiredOn}. Nothing for ${first.symbol} was written.`,
-          warnings,
+          refusal: { kind: 'pairing', symbol: first.symbol, broker: BROKER_NAME[first.source], quantity: formatQuantity(sale.quantity), soldOn: sale.date, entryDate: sale.entryDate, fifoDate: wrong.acquiredOn },
+          notes,
         };
       }
     }
     const short = result.shortfalls.find((each) => each.disposalId === id);
-    if (short !== undefined) warnings.push(`${first.symbol}: ${formatQuantity(short.quantity)} sold on ${sale.date} has no purchase on record to come from, so its gain cannot be worked out until the purchase is added.`);
+    if (short !== undefined) notes.push({ kind: 'no_purchase', symbol: first.symbol, quantity: formatQuantity(short.quantity), soldOn: sale.date });
   }
+
+  const earliest = created.map((lot) => lot.date).sort(compare)[0];
+  if (earliest !== undefined && earliest < GRANDFATHERING_DAY) notes.push({ kind: 'before_2018', symbol: first.symbol, boughtOn: earliest });
 
   const noun = first.source === 'zerodha' ? 'tradewise exits' : 'trades';
   const position: PlannedPosition = {
@@ -195,22 +220,25 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
     })),
     alreadyRecorded: { lots: lotsAlready, disposals: salesAlready },
   };
-  return { position, warnings };
+  return { position, notes };
 }
 
 function planRows(rows: readonly Row[], existing: ReadonlyMap<string, ExistingPosition>): PositionsPlan {
   const groups = new Map<string, Row[]>();
   for (const row of rows) groups.set(keyOf(row), [...(groups.get(keyOf(row)) ?? []), row]);
   const positions: PlannedPosition[] = [];
-  const refusals: string[] = [];
-  const warnings: string[] = [];
+  const refusals: Refusal[] = [];
+  const notes: PlanNote[] = [];
   for (const [key, group] of groups) {
     const planned = planPosition(group, existing.get(key));
-    warnings.push(...planned.warnings);
     if (planned.refusal !== undefined) refusals.push(planned.refusal);
-    else if (planned.position !== undefined) positions.push(planned.position);
+    else if (planned.position !== undefined) {
+      // A refused stock writes nothing, so it carries no note to check.
+      notes.push(...planned.notes);
+      positions.push(planned.position);
+    }
   }
-  return { positions, refusals, warnings };
+  return { positions, refusals, notes };
 }
 
 /** A Zerodha tradewise exit file: each row a buy and a sale. */
@@ -265,12 +293,12 @@ export interface StatedPosition {
   readonly averagePrice: string | null;
 }
 
-export function planHoldings(holdings: readonly BrokerHolding[]): { readonly stated: readonly StatedPosition[]; readonly refusals: readonly string[] } {
+export function planHoldings(holdings: readonly BrokerHolding[]): { readonly stated: readonly StatedPosition[]; readonly refusals: readonly Refusal[] } {
   const stated: StatedPosition[] = [];
-  const refusals: string[] = [];
+  const refusals: Refusal[] = [];
   for (const each of holdings) {
     if (each.asOf === null) {
-      refusals.push(`${each.symbol}: the file does not say what day this holding was true, and a quantity with no date would age into a wrong figure, so it was not used.`);
+      refusals.push({ kind: 'no_date', symbol: each.symbol });
       continue;
     }
     stated.push({ source: each.source, symbol: each.symbol, isin: each.isin, name: each.name, instrument: each.instrument, currency: each.currency, quantity: each.quantity, asOf: each.asOf, averagePrice: each.averagePrice });

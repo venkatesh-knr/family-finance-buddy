@@ -87,11 +87,7 @@ describe('planExits — a tradewise exit is a lot and a disposal', () => {
     const existing = held('INE009A01021', { lots: [{ id: 'old', acquiredOn: '2023-06-01', quantity: parseQuantity('10'), costMinor: 1_000_000n }] });
     const plan = planExits({ exits: [exit()], existing });
     expect(plan.positions).toEqual([]);
-    expect(plan.refusals).toHaveLength(1);
-    expect(plan.refusals[0]).toContain('INFY');
-    expect(plan.refusals[0]).toContain('2024-01-05');
-    expect(plan.refusals[0]).toContain('2023-06-01');
-    expect(plan.refusals[0]).toMatch(/Nothing for INFY was written/);
+    expect(plan.refusals).toEqual([{ kind: 'pairing', symbol: 'INFY', broker: 'Zerodha', quantity: '10', soldOn: '2025-03-10', entryDate: '2024-01-05', fifoDate: '2023-06-01' }]);
   });
 
   it('refuses nothing when the older purchase has already been sold by an earlier recorded sale', () => {
@@ -123,6 +119,13 @@ describe('planExits — a tradewise exit is a lot and a disposal', () => {
     expect(plan.positions.map((each) => each.symbol)).toEqual(['TCS']);
   });
 
+  it('carries no note for a stock it refuses, since nothing for it is written', () => {
+    const existing = held('INE009A01021', { lots: [{ id: 'old', acquiredOn: '2017-06-01', quantity: parseQuantity('10'), costMinor: 1_000_000n }] });
+    const plan = planExits({ exits: [exit({ entryDate: '2024-01-05' })], existing });
+    expect(plan.refusals).toHaveLength(1);
+    expect(plan.notes).toEqual([]);
+  });
+
   it('keys a position by its ISIN where the file has one, and by its symbol where it has not', () => {
     const plan = planExits({ exits: [exit({ isin: null })], existing: held('INFY', { lots: [{ id: 'l1', acquiredOn: '2024-01-05', quantity: parseQuantity('10'), costMinor: 1_500_000n }] }) });
     expect(plan.positions[0]?.lots).toEqual([]);
@@ -143,6 +146,20 @@ const holding = (over: Partial<BrokerHolding> = {}): BrokerHolding => ({
   ...over,
 });
 
+describe('planExits — a purchase from before 1 February 2018 is written and flagged', () => {
+  it('writes it, and notes the earliest such purchase of the stock, whose sale’s tax is left out until the rule is worked out', () => {
+    const plan = planExits({ exits: [exit({ entryDate: '2017-11-15', exitDate: '2024-07-18' }), exit({ entryDate: '2017-12-01', exitDate: '2024-07-19' })], existing: none });
+    expect(plan.positions[0]?.lots).toHaveLength(2);
+    expect(plan.notes).toEqual([{ kind: 'before_2018', symbol: 'INFY', boughtOn: '2017-11-15' }]);
+  });
+
+  it('flags nothing for a purchase on or after the day, or one already recorded', () => {
+    expect(planExits({ exits: [exit({ entryDate: '2018-02-01', exitDate: '2024-07-18' })], existing: none }).notes).toEqual([]);
+    const existing = held('INE009A01021', { lots: [{ id: 'l1', acquiredOn: '2017-11-15', quantity: parseQuantity('10'), costMinor: 1_500_000n }] });
+    expect(planExits({ exits: [exit({ entryDate: '2017-11-15', exitDate: '2024-07-18' })], existing }).notes).toEqual([]);
+  });
+});
+
 describe('planHoldings — a holdings statement is a stated quantity as at its day, never a lot', () => {
   it('states the quantity and the broker’s average price with its currency and date, and no lot', () => {
     const plan = planHoldings([holding()]);
@@ -160,7 +177,7 @@ describe('planHoldings — a holdings statement is a stated quantity as at its d
   it('refuses a holding with no date, since a balance with no date ages into a wrong figure', () => {
     const plan = planHoldings([holding({ asOf: null })]);
     expect(plan.stated).toEqual([]);
-    expect(plan.refusals[0]).toMatch(/INFY.*date/);
+    expect(plan.refusals).toEqual([{ kind: 'no_date', symbol: 'INFY' }]);
   });
 });
 
@@ -191,7 +208,7 @@ describe('planTrades — INDmoney trades are lots and disposals in dollars, frac
   it('says a sale the records cannot cover instead of writing a cost of nothing', () => {
     const plan = planTrades({ trades: [trade({ side: 'sell', quantity: '1', amountMinor: 24_000n })], existing: none });
     expect(plan.positions[0]?.disposals).toHaveLength(1);
-    expect(plan.warnings[0]).toMatch(/AAPL.*1.*no purchase/);
+    expect(plan.notes).toEqual([{ kind: 'no_purchase', symbol: 'AAPL', quantity: '1', soldOn: '2025-02-03' }]);
   });
 
   it('writes nothing twice: the same trades again are already recorded', () => {
