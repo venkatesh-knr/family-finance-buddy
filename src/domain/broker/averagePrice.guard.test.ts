@@ -19,6 +19,9 @@ const MAY_NAME_IT: Readonly<Record<string, string>> = {
   'src/repo/brokerImport.ts': 'writes it beside the stated quantity, and reads it for nothing',
   'src/repo/brokerImport.test.ts': 'tests the row the writer builds',
   'src/domain/export/entities.ts': 'lists it among the columns a backup leaves out',
+  'src/repo/holdings.ts': 'selects it with the holding, for the detail to say in words',
+  'src/repo/mapping.ts': 'carries it, with its currency, beside the stated balance, and nowhere else',
+  'src/repo/mapping.test.ts': 'tests that it is carried so, and refused without a currency',
   'src/domain/broker/averagePrice.guard.test.ts': 'this test',
 };
 

@@ -21,6 +21,8 @@ interface Read {
   readonly description: string;
   /** How many lines of it were read. */
   readonly lines: number;
+  /** Lines the reader left out on purpose, each said in a sentence: a trade that was cancelled. They are not a column read the wrong way, so the file still goes ahead. */
+  readonly skipped: readonly string[];
 }
 
 export type BrokerRead =
@@ -30,6 +32,9 @@ export type BrokerRead =
   | { readonly ok: false; readonly refusal: FileRefusal };
 
 const refuse = (why: string): BrokerRead => ({ ok: false, refusal: { kind: 'unreadable', why } });
+
+/** A problem that is a line left out on purpose and said so, as against a line that did not read. */
+const isSkipped = (problem: string): boolean => /so it is left out\.$/.test(problem);
 
 /** The reader's problems as one sentence: the first, and how many more rows did not read. */
 function problemSentence(problems: readonly string[]): string {
@@ -47,10 +52,11 @@ function holdingsDescription(broker: BrokerSource, holdings: readonly BrokerHold
   return day === null ? noun : `${noun} on ${formatIsoDate(day)}`;
 }
 
-function finish<T>(parsed: Parsed<T>, build: (rows: readonly T[]) => BrokerRead): BrokerRead {
-  if (parsed.problems.length > 0) return refuse(problemSentence(parsed.problems));
+function finish<T>(parsed: Parsed<T>, build: (rows: readonly T[], skipped: readonly string[]) => BrokerRead): BrokerRead {
+  const failed = parsed.problems.filter((problem) => !isSkipped(problem));
+  if (failed.length > 0) return refuse(problemSentence(failed));
   if (parsed.rows.length === 0) return refuse('it has no lines to read.');
-  return build(parsed.rows);
+  return build(parsed.rows, parsed.problems.filter(isSkipped));
 }
 
 export function readBrokerWorkbook(sheets: readonly ReadSheet[]): BrokerRead {
@@ -60,12 +66,12 @@ export function readBrokerWorkbook(sheets: readonly ReadSheet[]): BrokerRead {
     case 'unknown':
       return { ok: false, refusal: { kind: found.kind } };
     case 'zerodha_holdings':
-      return finish(parseZerodhaHoldings(sheets), (holdings) => ({ ok: true, what: 'holdings', broker: 'zerodha', holdings, lines: holdings.length, description: holdingsDescription('zerodha', holdings) }));
+      return finish(parseZerodhaHoldings(sheets), (holdings, skipped) => ({ ok: true, what: 'holdings', broker: 'zerodha', holdings, lines: holdings.length, skipped, description: holdingsDescription('zerodha', holdings) }));
     case 'indmoney_holdings':
-      return finish(parseIndmoneyHoldings(sheets), (holdings) => ({ ok: true, what: 'holdings', broker: 'indmoney', holdings, lines: holdings.length, description: holdingsDescription('indmoney', holdings) }));
+      return finish(parseIndmoneyHoldings(sheets), (holdings, skipped) => ({ ok: true, what: 'holdings', broker: 'indmoney', holdings, lines: holdings.length, skipped, description: holdingsDescription('indmoney', holdings) }));
     case 'zerodha_exits':
-      return finish(parseZerodhaExits(sheets), (exits) => ({ ok: true, what: 'exits', broker: 'zerodha', exits, lines: exits.length, description: 'Zerodha tradewise exits' }));
+      return finish(parseZerodhaExits(sheets), (exits, skipped) => ({ ok: true, what: 'exits', broker: 'zerodha', exits, lines: exits.length, skipped, description: 'Zerodha tradewise exits' }));
     case 'indmoney_trades':
-      return finish(parseIndmoneyTrades(sheets), (trades) => ({ ok: true, what: 'trades', broker: 'indmoney', trades, lines: trades.length, description: 'INDmoney trades, US stocks in dollars' }));
+      return finish(parseIndmoneyTrades(sheets), (trades, skipped) => ({ ok: true, what: 'trades', broker: 'indmoney', trades, lines: trades.length, skipped, description: 'INDmoney trades, US stocks in dollars' }));
   }
 }

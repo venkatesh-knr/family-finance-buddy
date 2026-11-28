@@ -4330,3 +4330,144 @@
     }
   }
 }
+
+/*
+ * Import a broker's file (docs/design/vibrant-canvas.html: BrokerImportChoose to BrokerImportConfirm; docs/design/icons.md section 8).
+ *
+ * The page is a column of soft panels. A refusal and a row to check carry the notice mark and a word, so neither is told by colour alone: *Refused.* is the filled coral
+ * mark with coral words and is announced as an alert; *Check:* is the brass ring with ink words and is a note. A neutral note keeps the caveat marker, not as a control.
+ */
+@layer components {
+  .broker-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .broker-stock-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.625rem;
+    justify-content: space-between;
+    padding-bottom: 0.25rem;
+  }
+
+  .broker-stock-count {
+    color: var(--ink-2);
+    font-size: 0.78125rem;
+    font-weight: 600;
+  }
+
+  .broker-row {
+    border-bottom: 1px solid var(--line);
+    padding: 0.625rem 0;
+  }
+
+  .broker-row:last-child {
+    border-bottom: 0;
+  }
+
+  .broker-row-line {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    justify-content: space-between;
+  }
+
+  .broker-row-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .broker-row-tag {
+    color: var(--ink-2);
+    font-size: 0.78125rem;
+    font-weight: 600;
+  }
+
+  .broker-row-detail {
+    color: var(--ink-2);
+    font-size: 0.78125rem;
+    line-height: 1.5;
+    margin-top: 0.25rem;
+  }
+
+  .broker-refused,
+  .broker-check,
+  .broker-note {
+    align-items: flex-start;
+    display: flex;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+    line-height: 1.5;
+    margin: 0.5rem 0 0;
+  }
+
+  .broker-refused {
+    color: var(--coral);
+  }
+
+  .broker-refused .notice-mark {
+    background: var(--coral);
+    border-color: var(--coral);
+    color: var(--surface);
+  }
+
+  .broker-check {
+    color: var(--ink);
+  }
+
+  .broker-check .notice-mark {
+    color: var(--brass);
+  }
+
+  .broker-note {
+    color: var(--ink-2);
+  }
+
+  .broker-note .caveat-mark {
+    color: var(--muted);
+    cursor: default;
+    flex: none;
+    margin: 0.15em 0 0;
+  }
+
+  .broker-note .caveat-mark::after {
+    display: none;
+  }
+
+  .broker-file-name {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .broker-choose {
+    align-items: center;
+    cursor: pointer;
+    display: inline-flex;
+    min-height: 2.75rem;
+  }
+
+  .broker-choose:focus-within {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
+
+  .broker-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    padding-top: 0.25rem;
+  }
+
+  /* From a tablet up the actions sit at the right with the secondary first (Cancel Next, Back Import), as every desktop board draws them; the phone's has the primary first. */
+  @media (min-width: 40rem) {
+    .broker-foot {
+      flex-direction: row-reverse;
+      justify-content: flex-start;
+    }
+  }
+}

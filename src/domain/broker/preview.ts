@@ -11,9 +11,10 @@
  */
 
 import { formatIsoDate, type IsoDate } from '../../lib/dates.ts';
+import { formatMoney, money } from '../../lib/money.ts';
 import { formatQuantity, formatQuantityGrouped, parseQuantity } from '../../lib/quantity.ts';
 import type { BrokerSource } from './common.ts';
-import type { ExistingPosition, PlanNote, PositionsPlan, Refusal, StatedPosition } from './plan.ts';
+import type { ExistingPosition, PlanNote, PlannedPosition, PositionsPlan, Refusal, StatedPosition } from './plan.ts';
 
 export const TAX_SUMMARY_SENTENCE = 'This is a tax summary. The app works out tax from your trades, so import the tradewise or trades file instead.';
 
@@ -68,6 +69,8 @@ export interface StatedLine {
   readonly onRecord: StatedOnRecord | null;
   /** How much of the quantity the purchases on record cover (lots less sales); null where the household has nothing of it. */
   readonly coveredQuantity: string | null;
+  /** True where `onRecord` is the figure another file of this same import states, and not one the household already has. */
+  readonly within?: boolean;
 }
 
 const keyOf = (row: { readonly isin: string | null; readonly symbol: string }): string => row.isin ?? row.symbol;
@@ -107,25 +110,42 @@ export function statedWords(line: StatedLine): string[] {
     case 'replaces':
       return [states, `Replaces the ${quantityText(onRecord?.quantity ?? '0')} stated on ${shortDate(onRecord?.asOf ?? stated.asOf)}, an earlier statement.`];
     case 'already_in':
+      if (line.within === true) return ['The same figure is in another file chosen with this one. Not written again.'];
       return [`${quantityText(stated.quantity)} ${units} on ${shortDate(stated.asOf)} is already stated. Not written again.`];
     case 'older':
+      if (line.within === true) {
+        return [`Another file chosen with this one states ${quantityText(onRecord?.quantity ?? '0')} ${units} on ${shortDate(onRecord?.asOf ?? stated.asOf)}, which is later. This ${shortDate(stated.asOf)} figure is older, so it is not written.`];
+      }
       return [`You already have ${quantityText(onRecord?.quantity ?? '0')} ${units} stated on ${shortDate(onRecord?.asOf ?? stated.asOf)}, which is later. This ${shortDate(stated.asOf)} figure is older, so it is not written.`];
     case 'differs':
+      if (line.within === true) {
+        return [`Another file chosen with this one states ${quantityText(onRecord?.quantity ?? '0')} ${units} for ${shortDate(stated.asOf)}. A second figure for the same day is not written, so that one stands.`];
+      }
       return [`You already have ${quantityText(onRecord?.quantity ?? '0')} ${units} stated on ${shortDate(stated.asOf)}. A second figure for the same day is not written, so that one stands.`];
   }
 }
 
 /** A price as a person reads it: grouped as the currency is, at least two places and as many as the broker gave. */
-function priceText(decimal: string, currency: 'INR' | 'USD'): string {
+function priceText(decimal: string, currency: string): string {
   const [whole = '0', fraction = ''] = decimal.split('.');
   const grouped = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US').format(BigInt(whole));
-  return `${currency === 'INR' ? '₹' : '$'}${grouped}.${fraction.padEnd(2, '0')}`;
+  const sign = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : `${currency} `;
+  return `${sign}${grouped}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 }
 
-/** The broker's average price, as a stated figure in words, or null where the file gives none. It is never cost. */
+/**
+ * The broker's average price, as a stated figure in words. It is never cost, gain, return or tax. A holding records the price and its day but not which broker stated it, so there it is *the
+ * broker's*; a preview knows the file, so it says *Zerodha's* or *INDmoney's*.
+ */
+export function averagePriceSentence(input: { readonly price: string; readonly currency: string; readonly asOf: IsoDate; readonly broker: BrokerSource | null }): string {
+  const whose = input.broker === null ? 'The broker’s' : `${BROKER[input.broker]}’s`;
+  return `${whose} average price ${priceText(input.price, input.currency)} on ${shortDate(input.asOf)}, as the broker states it.`;
+}
+
+/** The broker's average price in a preview, or null where the file gives none. */
 export function averagePriceWords(stated: StatedPosition): string | null {
   if (stated.averagePrice === null) return null;
-  return `${BROKER[stated.source]}’s average price ${priceText(stated.averagePrice, stated.currency)} on ${shortDate(stated.asOf)}, as the broker states it.`;
+  return averagePriceSentence({ price: stated.averagePrice, currency: stated.currency, asOf: stated.asOf, broker: stated.source });
 }
 
 /** Where purchases on record cover only part of a stated quantity, a neutral note that cost and return read for that part. Only for a figure that is written. */
@@ -162,6 +182,88 @@ export function noteSentence(note: PlanNote, moment: Moment): string {
 }
 
 const GRANDFATHERING = '2018-02-01' as IsoDate;
+
+// ── a stock's rows ────────────────────────────────────────────────────────────────────────────
+
+/** One purchase or sale of a stock in the preview: whether it is written or already in, what it says, and what is worth saying under it. */
+export interface StockRow {
+  readonly tag: 'writes' | 'already';
+  readonly text: string;
+  readonly detail: string | null;
+}
+
+const cash = (minor: bigint, currency: 'INR' | 'USD'): string => formatMoney(money(minor, currency), { alwaysShowMinorUnits: true });
+
+interface Listed {
+  readonly on: IsoDate;
+  readonly side: 'buy' | 'sell';
+  readonly already: boolean;
+  readonly quantity: string;
+  readonly amountMinor: bigint;
+  readonly commissionMinor: bigint;
+  readonly matchedPurchase: IsoDate | null;
+}
+
+/**
+ * A stock's purchases and sales as the preview lists them: each sale straight after the purchase first in, first out takes it from, the purchases no sale comes from last, and every row
+ * saying whether it is written or already in. A trade's commission is said apart: *plus* on a buy, *less* on a sale.
+ */
+export function stockRows(position: PlannedPosition): StockRow[] {
+  const currency = position.currency;
+  const buys: Listed[] = [
+    ...position.lots.map((lot) => ({ on: lot.acquiredOn, side: 'buy' as const, already: false, quantity: lot.quantity, amountMinor: lot.costMinor, commissionMinor: lot.commissionMinor, matchedPurchase: null })),
+    ...position.alreadyLots.map((lot) => ({ on: lot.acquiredOn, side: 'buy' as const, already: true, quantity: lot.quantity, amountMinor: lot.costMinor, commissionMinor: lot.commissionMinor, matchedPurchase: null })),
+  ].sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+  const sells: Listed[] = [
+    ...position.disposals.map((sale) => ({ on: sale.disposedOn, side: 'sell' as const, already: false, quantity: sale.quantity, amountMinor: sale.proceedsMinor, commissionMinor: sale.commissionMinor, matchedPurchase: sale.matchedPurchase })),
+    ...position.alreadySales.map((sale) => ({ on: sale.disposedOn, side: 'sell' as const, already: true, quantity: sale.quantity, amountMinor: sale.proceedsMinor, commissionMinor: sale.commissionMinor, matchedPurchase: null })),
+  ].sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+
+  const ordered: Listed[] = [];
+  const used = new Set<Listed>();
+  for (const sale of sells) {
+    const from = sale.matchedPurchase === null ? undefined : buys.find((buy) => !used.has(buy) && buy.on === sale.matchedPurchase);
+    if (from !== undefined) {
+      used.add(from);
+      ordered.push(from);
+    }
+    ordered.push(sale);
+  }
+  ordered.push(...buys.filter((buy) => !used.has(buy)));
+
+  return ordered.map((row) => {
+    const bought = row.side === 'buy';
+    const text = `${bought ? 'Bought' : 'Sold'} ${quantityText(row.quantity)} on ${formatIsoDate(row.on)} for ${cash(row.amountMinor, currency)}`;
+    const parts: string[] = [];
+    if (row.already) parts.push('Already in. Not written again.');
+    else {
+      if (row.commissionMinor > 0n) {
+        // The cost includes the commission and the proceeds have it taken off: say the amount as the broker did, with the commission beside it.
+        const amount = bought ? row.amountMinor - row.commissionMinor : row.amountMinor + row.commissionMinor;
+        parts.push(`${cash(amount, currency)}, ${bought ? 'plus' : 'less'} ${cash(row.commissionMinor, currency)} commission`);
+      }
+      if (!bought && row.matchedPurchase !== null) {
+        parts.push(`First in, first out takes this sale from the purchase of ${formatIsoDate(row.matchedPurchase)}${position.source === 'zerodha' ? ', as Zerodha says' : ''}.`);
+      }
+    }
+    // The commission and the pairing are two sentences under one row; a lone commission has no full stop, as the board draws it.
+    const detail = parts.length === 0 ? null : parts.length === 2 ? `${parts[0] ?? ''}. ${parts[1] ?? ''}` : (parts[0] ?? null);
+    return { tag: row.already ? ('already' as const) : ('writes' as const), text, detail };
+  });
+}
+
+/** The count at the head of a stock: *2 purchases · 2 sales*, *1 sale · 1 already in*, and *check* where a note is to be checked. */
+export function stockHeading(position: PlannedPosition, checked: boolean): string {
+  const already = position.alreadyRecorded.lots + position.alreadyRecorded.disposals;
+  return [
+    position.lots.length > 0 ? plural(position.lots.length, 'purchase', 'purchases') : '',
+    position.disposals.length > 0 ? plural(position.disposals.length, 'sale', 'sales') : '',
+    already > 0 ? `${String(already)} already in` : '',
+    checked ? 'check' : '',
+  ]
+    .filter((part) => part !== '')
+    .join(' · ');
+}
 
 // ── counts and the sentences that say them ──────────────────────────────────────────────────────
 

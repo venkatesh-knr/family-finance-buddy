@@ -221,8 +221,11 @@ function SignedIn({
   // The screens one level below More. On a phone each opens with a bar of its own, "‹ More", its name and the
   // privacy switch, in place of the app's header and the household strip; a wide screen keeps both. A contributor
   // reaches Tax from the bar itself and has no More to go back to, so keeps the ordinary header.
-  const subTitle =
-    SCREENS.some(([id]) => id === 'more')
+  // The page that imports a broker's file is one level below Holdings, and has the same bar on a phone.
+  const brokerImport = screen === 'holdings' && params.get('import') === 'broker';
+  const subTitle = brokerImport
+    ? "Import a broker's file"
+    : SCREENS.some(([id]) => id === 'more')
       ? ({ accounts: 'Accounts', tax: 'Tax', insurance: 'Insurance', property: 'Property', reports: 'Reports', profile: 'Profile', settings: 'Settings' } as Partial<
           Record<Screen, string>
         >)[screen] ?? null
@@ -247,9 +250,9 @@ function SignedIn({
       {subTitle !== null && (
         <ScreenBar
           title={subTitle}
-          backLabel="More"
+          backLabel={brokerImport ? 'Holdings' : 'More'}
           onBack={() => {
-            setScreen('more');
+            setScreen(brokerImport ? 'holdings' : 'more');
             window.scrollTo({ top: 0 });
           }}
           privacy={privacy}
@@ -419,6 +422,11 @@ function SignedIn({
             householdId={householdId}
             filter={holdingsFilter}
             holdingId={screen === 'holding' ? (params.get('id') ?? '') : null}
+            brokerImport={brokerImport}
+            onBrokerImport={(open) => {
+              setScreen('holdings', open ? { import: 'broker' } : {});
+              window.scrollTo({ top: 0 });
+            }}
           />
         )}
         {screen === 'tax' && <TaxScreen privacy={privacy} householdId={householdId} />}

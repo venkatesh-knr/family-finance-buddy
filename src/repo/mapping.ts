@@ -328,10 +328,17 @@ function toStatedBalance(row: Record<string, unknown>): StatedBalanceRow | null 
   }
 
   const batch = row['stated_source_batch_id'];
+  const price = row['stated_average_price'];
+  const priceCurrency = row['stated_average_price_currency'];
+  const hasPrice = price !== null && price !== undefined;
+  if (hasPrice !== (priceCurrency !== null && priceCurrency !== undefined)) {
+    throw new MalformedRowError('holding.stated_average_price', 'and its currency must be present together — a price with no currency is not one');
+  }
   return {
     quantity: requireQuantity(quantity, 'holding.stated_quantity'),
     asOf: requireIsoDate(asOf, 'holding.stated_as_at'),
     sourceBatchId: batch === null || batch === undefined ? null : requireString(batch, 'holding.stated_source_batch_id'),
+    averagePrice: hasPrice ? { price: requireString(price, 'holding.stated_average_price'), currency: requireString(priceCurrency, 'holding.stated_average_price_currency') } : null,
   };
 }
 

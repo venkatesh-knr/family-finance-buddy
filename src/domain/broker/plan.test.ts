@@ -219,3 +219,47 @@ describe('planTrades — INDmoney trades are lots and disposals in dollars, frac
     expect(again.positions[0]?.alreadyRecorded.lots).toBe(1);
   });
 });
+
+describe('what a preview lists of a plan', () => {
+  it('says which purchase each written sale comes from, as first in, first out pairs it', () => {
+    const plan = planExits({ exits: [exit()], existing: none });
+    expect(plan.positions[0]?.disposals[0]?.matchedPurchase).toBe('2024-01-05');
+  });
+
+  it('says it for a trade’s sale too, where the broker names no purchase', () => {
+    const plan = planTrades({
+      trades: [trade({ date: '2025-08-12', quantity: '0.25', amountMinor: 13_100n }), trade({ date: '2025-10-09', side: 'sell', quantity: '0.1', amountMinor: 5_210n })],
+      existing: none,
+    });
+    expect(plan.positions[0]?.disposals[0]?.matchedPurchase).toBe('2025-08-12');
+  });
+
+  it('says none for a sale the records cannot cover', () => {
+    const plan = planTrades({ trades: [trade({ side: 'sell', quantity: '1', amountMinor: 24_000n })], existing: none });
+    expect(plan.positions[0]?.disposals[0]?.matchedPurchase).toBeNull();
+  });
+
+  it('lists the buys and the sales the household already has, as the file has them', () => {
+    const existing = held('INE009A01021', {
+      lots: [{ id: 'l1', acquiredOn: '2024-01-05', quantity: parseQuantity('10'), costMinor: 1_500_000n }],
+      disposals: [{ id: 'd1', disposedOn: '2025-03-10', quantity: parseQuantity('10'), proceedsMinor: 1_800_000n }],
+    });
+    const plan = planExits({ exits: [exit()], existing });
+    expect(plan.positions[0]?.alreadyLots).toEqual([{ acquiredOn: '2024-01-05', quantity: '10', costMinor: 1_500_000n, commissionMinor: 0n }]);
+    expect(plan.positions[0]?.alreadySales).toEqual([{ disposedOn: '2025-03-10', quantity: '10', proceedsMinor: 1_800_000n, commissionMinor: 0n }]);
+  });
+
+  it('keeps a trade’s commission apart, in the lot it is part of the cost of and in the sale it comes off', () => {
+    const plan = planTrades({
+      trades: [trade({ amountMinor: 21_280n, commissionMinor: 25n, quantity: '0.4375' }), trade({ date: '2025-06-10', side: 'sell', quantity: '0.1', amountMinor: 5_210n, commissionMinor: 25n })],
+      existing: none,
+    });
+    expect(plan.positions[0]?.lots[0]).toMatchObject({ costMinor: 21_305n, commissionMinor: 25n });
+    expect(plan.positions[0]?.disposals[0]).toMatchObject({ proceedsMinor: 5_185n, commissionMinor: 25n });
+  });
+
+  it('has no commission to keep apart in a tradewise file', () => {
+    const plan = planExits({ exits: [exit()], existing: none });
+    expect(plan.positions[0]?.lots[0]?.commissionMinor).toBe(0n);
+  });
+});
