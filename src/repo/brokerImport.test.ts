@@ -13,6 +13,8 @@ const position = (over: Partial<PlannedPosition> = {}): PlannedPosition => ({
   lots: [],
   disposals: [],
   alreadyRecorded: { lots: 0, disposals: 0 },
+  alreadyLots: [],
+  alreadySales: [],
   ...over,
 });
 

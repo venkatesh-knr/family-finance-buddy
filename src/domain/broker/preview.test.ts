@@ -3,17 +3,21 @@ import type { ReadSheet } from '../export/workbook.ts';
 import { recogniseWorkbook } from './detect.ts';
 import type { PlanNote, PlannedPosition, PositionsPlan, Refusal, StatedPosition } from './plan.ts';
 import {
+  averagePriceSentence,
   averagePriceWords,
   classifyStated,
   confirmSentences,
   countFiles,
   coverageNote,
+  stockHeading,
+  stockRows,
   fileRefusalSentence,
   fileSummary,
   noteSentence,
   previewStated,
   refusalSentence,
   statedWords,
+  type StatedOutcome,
   TAX_SUMMARY_SENTENCE,
   writesStated,
   type Counts,
@@ -163,6 +167,26 @@ describe('what a stated line says', () => {
   });
 });
 
+describe('a figure superseded inside the import says so, and says where the later one is', () => {
+  const within = (outcome: StatedOutcome, over: Partial<StatedPosition>, kept: StatedOnRecord) => ({ stated: stated(over), outcome, onRecord: kept, coveredQuantity: null, within: true });
+
+  it('says an earlier day’s figure is older than one in another file of the import', () => {
+    expect(statedWords(within('older', { quantity: '35' }, record('40', '2026-11-25')))).toEqual([
+      'Another file chosen with this one states 40 shares on 25 Nov, which is later. This 19 Nov figure is older, so it is not written.',
+    ]);
+  });
+
+  it('says a second, different figure for the same day in another file is not written, and the first stands', () => {
+    expect(statedWords(within('differs', { quantity: '41' }, record('40', '2026-11-19')))).toEqual([
+      'Another file chosen with this one states 40 shares for 19 Nov. A second figure for the same day is not written, so that one stands.',
+    ]);
+  });
+
+  it('says the same figure in another file is already in', () => {
+    expect(statedWords(within('already_in', { quantity: '40' }, record('40', '2026-11-19')))).toEqual(['The same figure is in another file chosen with this one. Not written again.']);
+  });
+});
+
 describe('the broker’s average price, in words and never as cost', () => {
   it('says whose it is, its day, and that it is the broker’s own', () => {
     expect(averagePriceWords(stated())).toBe('Zerodha’s average price ₹1,520.50 on 19 Nov, as the broker states it.');
@@ -171,6 +195,21 @@ describe('the broker’s average price, in words and never as cost', () => {
 
   it('keeps the places the broker gave, beyond two', () => {
     expect(averagePriceWords(stated({ source: 'indmoney', currency: 'USD', averagePrice: '132.5143' }))).toBe('INDmoney’s average price $132.5143 on 19 Nov, as the broker states it.');
+  });
+
+  it('says it for a holding that does not know which broker stated it, as the broker’s, and never as cost', () => {
+    expect(averagePriceSentence({ price: '1520.5', currency: 'INR', asOf: '2026-11-19', broker: null })).toBe('The broker’s average price ₹1,520.50 on 19 Nov, as the broker states it.');
+    expect(averagePriceSentence({ price: '132.5143', currency: 'USD', asOf: '2026-11-19', broker: 'indmoney' })).toBe('INDmoney’s average price $132.5143 on 19 Nov, as the broker states it.');
+  });
+
+  it('drops the zeros the database pads a price with, keeping two places at least', () => {
+    expect(averagePriceSentence({ price: '1520.500000', currency: 'INR', asOf: '2026-11-19', broker: null })).toBe('The broker’s average price ₹1,520.50 on 19 Nov, as the broker states it.');
+    expect(averagePriceSentence({ price: '132.514300', currency: 'USD', asOf: '2026-11-19', broker: null })).toBe('The broker’s average price $132.5143 on 19 Nov, as the broker states it.');
+    expect(averagePriceSentence({ price: '100.000000', currency: 'INR', asOf: '2026-11-19', broker: null })).toBe('The broker’s average price ₹100.00 on 19 Nov, as the broker states it.');
+  });
+
+  it('writes a currency it has no symbol for by its code', () => {
+    expect(averagePriceSentence({ price: '10', currency: 'EUR', asOf: '2026-11-19', broker: null })).toBe('The broker’s average price EUR 10.00 on 19 Nov, as the broker states it.');
   });
 
   it('says nothing where the file gives no price', () => {
@@ -292,9 +331,9 @@ describe('confirmSentences — the summary before Import', () => {
 });
 
 describe('countFiles — what the files do, counted', () => {
-  const position = (over: Partial<PlannedPosition> = {}): PlannedPosition => ({ source: 'zerodha', symbol: 'INFY', isin: null, currency: 'INR', lots: [], disposals: [], alreadyRecorded: { lots: 0, disposals: 0 }, ...over });
-  const lot = { acquiredOn: '2024-01-05' as const, quantity: '1', costMinor: 1n, key: 'k', note: '' };
-  const sale = { disposedOn: '2025-01-05' as const, quantity: '1', proceedsMinor: 1n, key: 'k', note: '' };
+  const position = (over: Partial<PlannedPosition> = {}): PlannedPosition => ({ source: 'zerodha', symbol: 'INFY', isin: null, currency: 'INR', lots: [], disposals: [], alreadyRecorded: { lots: 0, disposals: 0 }, alreadyLots: [], alreadySales: [], ...over });
+  const lot = { acquiredOn: '2024-01-05' as const, quantity: '1', costMinor: 1n, commissionMinor: 0n, key: 'k', note: '' };
+  const sale = { disposedOn: '2025-01-05' as const, quantity: '1', proceedsMinor: 1n, commissionMinor: 0n, matchedPurchase: null, key: 'k', note: '' };
   const plan = (over: Partial<PositionsPlan>): PositionsPlan => ({ positions: [], refusals: [], notes: [], ...over });
   const pairing: Refusal = { kind: 'pairing', symbol: 'X', broker: 'Zerodha', quantity: '1', soldOn: '2025-01-05', entryDate: '2024-01-05', fifoDate: '2023-01-05' };
 
@@ -322,5 +361,84 @@ describe('countFiles — what the files do, counted', () => {
       refused: 2,
       checked: ['INFY', 'SBIN'],
     });
+  });
+});
+
+describe('stockRows — a stock’s purchases and sales, as the preview lists them', () => {
+  const lot = (over: Partial<PlannedPosition['lots'][number]> = {}) => ({ acquiredOn: '2023-06-12' as const, quantity: '10', costMinor: 1_604_500n, commissionMinor: 0n, key: 'k', note: '', ...over });
+  const sale = (over: Partial<PlannedPosition['disposals'][number]> = {}) => ({ disposedOn: '2024-10-04' as const, quantity: '10', proceedsMinor: 1_652_000n, commissionMinor: 0n, matchedPurchase: '2023-06-12' as const, key: 'k', note: '', ...over });
+  const stock = (over: Partial<PlannedPosition> = {}): PlannedPosition => ({ source: 'zerodha', symbol: 'HDFCBANK', isin: null, currency: 'INR', lots: [], disposals: [], alreadyRecorded: { lots: 0, disposals: 0 }, alreadyLots: [], alreadySales: [], ...over });
+
+  it('says each purchase and sale with its day and what it cost or fetched, and what first in, first out takes a sale from, as the broker says', () => {
+    const rows = stockRows(stock({ lots: [lot()], disposals: [sale()] }));
+    expect(rows).toEqual([
+      { tag: 'writes', text: 'Bought 10 on 12 Jun 2023 for ₹16,045.00', detail: null },
+      { tag: 'writes', text: 'Sold 10 on 4 Oct 2024 for ₹16,520.00', detail: 'First in, first out takes this sale from the purchase of 12 Jun 2023, as Zerodha says.' },
+    ]);
+  });
+
+  it('puts each sale after the purchase it comes from, and the purchases no sale comes from last', () => {
+    const rows = stockRows(
+      stock({
+        lots: [lot(), lot({ acquiredOn: '2024-02-02', quantity: '5', costMinor: 721_050n }), lot({ acquiredOn: '2025-01-01', quantity: '1', costMinor: 100n })],
+        disposals: [sale(), sale({ disposedOn: '2025-01-20', quantity: '5', proceedsMinor: 824_000n, matchedPurchase: '2024-02-02' })],
+      }),
+    );
+    expect(rows.map((row) => row.text)).toEqual([
+      'Bought 10 on 12 Jun 2023 for ₹16,045.00',
+      'Sold 10 on 4 Oct 2024 for ₹16,520.00',
+      'Bought 5 on 2 Feb 2024 for ₹7,210.50',
+      'Sold 5 on 20 Jan 2025 for ₹8,240.00',
+      'Bought 1 on 1 Jan 2025 for ₹1.00',
+    ]);
+  });
+
+  it('lists a buy the household already has, and says it is not written again', () => {
+    const rows = stockRows(
+      stock({
+        disposals: [sale({ disposedOn: '2024-10-14', matchedPurchase: '2024-01-05' })],
+        alreadyLots: [{ acquiredOn: '2024-01-05', quantity: '100', costMinor: 4_621_000n, commissionMinor: 0n }],
+        alreadyRecorded: { lots: 1, disposals: 0 },
+      }),
+    );
+    expect(rows[0]).toEqual({ tag: 'already', text: 'Bought 100 on 5 Jan 2024 for ₹46,210.00', detail: 'Already in. Not written again.' });
+    expect(rows[1]?.tag).toBe('writes');
+  });
+
+  it('says a trade’s commission apart, plus on a buy and less on a sale, in dollars, and where the broker does not name the pairing says only what first in, first out does', () => {
+    const rows = stockRows(
+      stock({
+        source: 'indmoney',
+        symbol: 'MSFT',
+        currency: 'USD',
+        lots: [lot({ acquiredOn: '2025-08-12', quantity: '0.25', costMinor: 13_125n, commissionMinor: 25n })],
+        disposals: [sale({ disposedOn: '2025-10-09', quantity: '0.1', proceedsMinor: 5_185n, commissionMinor: 25n, matchedPurchase: '2025-08-12' })],
+      }),
+    );
+    expect(rows).toEqual([
+      { tag: 'writes', text: 'Bought 0.25 on 12 Aug 2025 for $131.25', detail: '$131.00, plus $0.25 commission' },
+      { tag: 'writes', text: 'Sold 0.1 on 9 Oct 2025 for $51.85', detail: '$52.10, less $0.25 commission. First in, first out takes this sale from the purchase of 12 Aug 2025.' },
+    ]);
+  });
+
+  it('says nothing of a pairing for a sale the records cannot cover', () => {
+    const rows = stockRows(stock({ source: 'indmoney', currency: 'USD', disposals: [sale({ matchedPurchase: null, proceedsMinor: 22_640n })] }));
+    expect(rows[0]?.detail).toBeNull();
+  });
+});
+
+describe('stockHeading — the count at the head of a stock', () => {
+  const stock = (over: Partial<PlannedPosition> = {}): PlannedPosition => ({ source: 'zerodha', symbol: 'X', isin: null, currency: 'INR', lots: [], disposals: [], alreadyRecorded: { lots: 0, disposals: 0 }, alreadyLots: [], alreadySales: [], ...over });
+  const one = { acquiredOn: '2024-01-05' as const, quantity: '1', costMinor: 1n, commissionMinor: 0n, key: 'k', note: '' };
+  const sold = { disposedOn: '2024-02-05' as const, quantity: '1', proceedsMinor: 1n, commissionMinor: 0n, matchedPurchase: null, key: 'k', note: '' };
+
+  it('counts what is written and what is already in', () => {
+    expect(stockHeading(stock({ lots: [one, one], disposals: [sold, sold] }), false)).toBe('2 purchases · 2 sales');
+    expect(stockHeading(stock({ disposals: [sold], alreadyRecorded: { lots: 1, disposals: 0 } }), false)).toBe('1 sale · 1 already in');
+    expect(stockHeading(stock({ lots: [one] }), false)).toBe('1 purchase');
+  });
+
+  it('says check where a row has a note to check', () => {
+    expect(stockHeading(stock({ lots: [one], disposals: [sold] }), true)).toBe('1 purchase · 1 sale · check');
   });
 });

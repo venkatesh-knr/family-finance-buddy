@@ -11,6 +11,7 @@ import { revalueGold } from '../../repo/gold.ts';
 import { updateDisposal, updateLot } from '../../repo/lots.ts';
 import type { HouseholdKind } from '../../repo/types.ts';
 import { AssetTile } from '../../ui/AssetTile.tsx';
+import { averagePriceSentence } from '../../domain/broker/preview.ts';
 import { Amount, Button, Caveat, Card, EyeIcon, Pill, RowAction, Unit } from '../../ui/primitives.tsx';
 import { CostAndGains } from './CostAndGains.tsx';
 import { EditHolding } from './EditHolding.tsx';
@@ -511,6 +512,12 @@ export function HoldingDetail({
                     </option>
                   ))}</Select>
             </div>
+            {/* What a broker said it paid on average, in words and nothing more: it is not the cost, and nothing above is worked out from it. */}
+            {row.holding.stated?.averagePrice != null && (
+              <p className="note mt-2" data-testid="stated-average-price">
+                {averagePriceSentence({ ...row.holding.stated.averagePrice, asOf: row.holding.stated.asOf, broker: null })} <Pill tone="neutral">Not counted as cost</Pill>
+              </p>
+            )}
           </Card>
           <section className="card transactions-card" aria-label="Transactions">
             <CostAndGains

@@ -44,6 +44,8 @@ export interface PlannedBrokerLot {
   /** A decimal string, never a number. */
   readonly quantity: string;
   readonly costMinor: bigint;
+  /** The commission inside `costMinor`, for a preview to say apart; nothing for a tradewise file, which gives none. */
+  readonly commissionMinor: bigint;
   /** What the repository hashes to recognise the row again. */
   readonly key: string;
   readonly note: string;
@@ -53,8 +55,26 @@ export interface PlannedBrokerDisposal {
   readonly disposedOn: IsoDate;
   readonly quantity: string;
   readonly proceedsMinor: bigint;
+  /** The commission already taken off `proceedsMinor`. */
+  readonly commissionMinor: bigint;
+  /** The purchase first in, first out takes this sale from, which is the broker's where it names one (a mismatch refuses the stock); null where the records hold none. */
+  readonly matchedPurchase: IsoDate | null;
   readonly key: string;
   readonly note: string;
+}
+
+/** A buy or a sale the file has that the household already has, as the file has it, so a preview can list it and say it is not written again. */
+export interface RecordedLot {
+  readonly acquiredOn: IsoDate;
+  readonly quantity: string;
+  readonly costMinor: bigint;
+  readonly commissionMinor: bigint;
+}
+export interface RecordedSale {
+  readonly disposedOn: IsoDate;
+  readonly quantity: string;
+  readonly proceedsMinor: bigint;
+  readonly commissionMinor: bigint;
 }
 
 export interface PlannedPosition {
@@ -66,6 +86,9 @@ export interface PlannedPosition {
   readonly disposals: readonly PlannedBrokerDisposal[];
   /** Rows the file has that the household already has, and so are not written again. */
   readonly alreadyRecorded: { readonly lots: number; readonly disposals: number };
+  /** Those rows, listed. */
+  readonly alreadyLots: readonly RecordedLot[];
+  readonly alreadySales: readonly RecordedSale[];
 }
 
 /**
@@ -102,11 +125,14 @@ interface Buy {
   readonly date: IsoDate;
   readonly quantity: bigint;
   readonly costMinor: bigint;
+  /** What of `costMinor` is commission; absent where the file gives none. */
+  readonly commissionMinor?: bigint;
 }
 interface Sell {
   readonly date: IsoDate;
   readonly quantity: bigint;
   readonly proceedsMinor: bigint;
+  readonly commissionMinor?: bigint;
   /** The purchase the broker says it came from; absent where the broker does not say. */
   readonly entryDate?: IsoDate;
 }
@@ -137,7 +163,9 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
 
   // Purchases: covered by a lot already held (same day, same unit price, units to spare), else one new lot, merged with another of the same day and price.
   const room = new Map(prior.lots.map((lot) => [lot.id, lot.quantity] as const));
-  const created: { date: IsoDate; quantity: bigint; costMinor: bigint }[] = [];
+  const created: { date: IsoDate; quantity: bigint; costMinor: bigint; commissionMinor: bigint }[] = [];
+  const alreadyLots: RecordedLot[] = [];
+  const alreadySales: RecordedSale[] = [];
   let lotsAlready = 0;
   const buys = rows.flatMap((row) => (row.buy === null ? [] : [row.buy])).sort((a, b) => compare(a.date, b.date));
   for (const buy of buys) {
@@ -145,13 +173,15 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
     if (covering !== undefined) {
       room.set(covering.id, (room.get(covering.id) ?? 0n) - buy.quantity);
       lotsAlready += 1;
+      alreadyLots.push({ acquiredOn: buy.date, quantity: formatQuantity(buy.quantity), costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n });
       continue;
     }
     const same = created.find((lot) => lot.date === buy.date && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
-    if (same === undefined) created.push({ date: buy.date, quantity: buy.quantity, costMinor: buy.costMinor });
+    if (same === undefined) created.push({ date: buy.date, quantity: buy.quantity, costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n });
     else {
       same.quantity += buy.quantity;
       same.costMinor += buy.costMinor;
+      same.commissionMinor += buy.commissionMinor ?? 0n;
     }
   }
 
@@ -165,6 +195,7 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
     if (recorded !== undefined) {
       used.add(recorded.id);
       salesAlready += 1;
+      alreadySales.push({ disposedOn: sell.date, quantity: formatQuantity(sell.quantity), proceedsMinor: sell.proceedsMinor, commissionMinor: sell.commissionMinor ?? 0n });
     } else newSales.push(sell);
   }
 
@@ -174,14 +205,15 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
     ...prior.lots.map((lot) => ({ id: lot.id, instrumentId, acquiredOn: lot.acquiredOn, quantity: lot.quantity, cost: money(lot.costMinor, first.currency) })),
     ...created.map((lot, at) => ({ id: `new-lot-${String(at).padStart(4, '0')}`, instrumentId, acquiredOn: lot.date, quantity: lot.quantity, cost: money(lot.costMinor, first.currency) })),
   ];
+  const saleId = (sale: Sell, at: number): string => `new-sale-${sale.date}-${sale.entryDate ?? ''}-${String(at).padStart(4, '0')}`;
   const disposals: FifoDisposal[] = [
     ...prior.disposals.map((sale) => ({ id: sale.id, instrumentId, disposedOn: sale.disposedOn, quantity: sale.quantity, proceeds: money(sale.proceedsMinor, first.currency) })),
-    ...newSales.map((sale, at) => ({ id: `new-sale-${sale.date}-${sale.entryDate ?? ''}-${String(at).padStart(4, '0')}`, instrumentId, disposedOn: sale.date, quantity: sale.quantity, proceeds: money(sale.proceedsMinor, first.currency) })),
+    ...newSales.map((sale, at) => ({ id: saleId(sale, at), instrumentId, disposedOn: sale.date, quantity: sale.quantity, proceeds: money(sale.proceedsMinor, first.currency) })),
   ];
   const result = matchFifo(lots, disposals);
 
   for (const [at, sale] of newSales.entries()) {
-    const id = `new-sale-${sale.date}-${sale.entryDate ?? ''}-${String(at).padStart(4, '0')}`;
+    const id = saleId(sale, at);
     if (sale.entryDate !== undefined) {
       const wrong = result.parcels.find((parcel) => parcel.disposalId === id && parcel.acquiredOn !== sale.entryDate);
       if (wrong !== undefined) {
@@ -208,17 +240,22 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
       acquiredOn: lot.date,
       quantity: formatQuantity(lot.quantity),
       costMinor: lot.costMinor,
+      commissionMinor: lot.commissionMinor,
       key: `broker|${first.source}|${keyOf(first)}|lot|${lot.date}|${lot.quantity.toString()}|${lot.costMinor.toString()}`,
       note: `${broker} ${noun}`,
     })),
-    disposals: newSales.map((sale) => ({
+    disposals: newSales.map((sale, at) => ({
       disposedOn: sale.date,
       quantity: formatQuantity(sale.quantity),
       proceedsMinor: sale.proceedsMinor,
+      commissionMinor: sale.commissionMinor ?? 0n,
+      matchedPurchase: result.parcels.find((parcel) => parcel.disposalId === saleId(sale, at))?.acquiredOn ?? null,
       key: `broker|${first.source}|${keyOf(first)}|sale|${sale.date}|${sale.entryDate ?? ''}|${sale.quantity.toString()}|${sale.proceedsMinor.toString()}`,
       note: sale.entryDate === undefined ? `${broker} ${noun}` : `${broker} ${noun}, bought ${sale.entryDate}`,
     })),
     alreadyRecorded: { lots: lotsAlready, disposals: salesAlready },
+    alreadyLots,
+    alreadySales,
   };
   return { position, notes };
 }
@@ -272,8 +309,8 @@ export function planTrades(input: { readonly trades: readonly BrokerTrade[]; rea
         symbol: trade.symbol,
         isin: null,
         currency: trade.currency,
-        buy: trade.side === 'buy' ? { date: trade.date, quantity, costMinor: trade.amountMinor + trade.commissionMinor } : null,
-        sell: trade.side === 'sell' ? { date: trade.date, quantity, proceedsMinor: trade.amountMinor - trade.commissionMinor } : null,
+        buy: trade.side === 'buy' ? { date: trade.date, quantity, costMinor: trade.amountMinor + trade.commissionMinor, commissionMinor: trade.commissionMinor } : null,
+        sell: trade.side === 'sell' ? { date: trade.date, quantity, proceedsMinor: trade.amountMinor - trade.commissionMinor, commissionMinor: trade.commissionMinor } : null,
       };
     }),
     input.existing,

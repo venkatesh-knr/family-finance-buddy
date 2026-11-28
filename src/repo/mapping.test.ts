@@ -388,7 +388,21 @@ describe('toHolding', () => {
         quantity: '4013.73000000',
         asOf: '2026-09-30',
         sourceBatchId: 'b-1',
+        averagePrice: null,
       });
+    });
+
+    it('carries the broker’s average price with its currency, as a decimal string and beside the balance it was stated with', () => {
+      const stated = toHolding(
+        { ...row, stated_quantity: '25.00000000', stated_as_at: '2026-11-19', stated_average_price: '1520.500000', stated_average_price_currency: 'INR' },
+        members,
+        instruments,
+      ).stated;
+      expect(stated?.averagePrice).toEqual({ price: '1520.500000', currency: 'INR' });
+    });
+
+    it('refuses a price with no currency, since it would not say what it is a price in', () => {
+      expect(() => toHolding({ ...row, stated_quantity: '25.00000000', stated_as_at: '2026-11-19', stated_average_price: '1520.5' }, members, instruments)).toThrow(/currency/);
     });
 
     it('does not need an import to have said it', () => {

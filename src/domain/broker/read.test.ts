@@ -58,6 +58,25 @@ describe('readBrokerWorkbook', () => {
     expect(read.refusal.why).toMatch(/SAMPLE1.*date I cannot read\. 1 more row also did not read\.$/);
   });
 
+  it('goes ahead with a trades report that has a cancelled trade, leaving that trade out and saying so, since a cancelled trade is not a column read wrong', () => {
+    const read = readBrokerWorkbook([
+      {
+        name: 'Trades Report',
+        rows: [
+          ['Trades Report'],
+          [],
+          ['Trade Date', 'Ticker', 'Side', 'Quantity', '($) Price', '($) Amount', '($) Commission', 'Status', 'Broker'],
+          ['2026-11-03', 'AAAA', 'BUY', 1.5, 100, 150, 0.05, 'FILLED', 'Broker'],
+          ['2026-11-11', 'BBBB', 'BUY', 1, 50, 50, 0, 'CANCELLED', 'Broker'],
+        ],
+      },
+    ]);
+    expect(read.ok).toBe(true);
+    if (!read.ok || read.what !== 'trades') throw new Error('expected trades');
+    expect(read.trades).toHaveLength(1);
+    expect(read.skipped).toEqual(['row 5: the BBBB trade on 2026-11-11 is CANCELLED, so it is left out.']);
+  });
+
   it('leaves out a recognised file with nothing in it', () => {
     const read = readBrokerWorkbook(zerodhaHoldings());
     expect(read.ok).toBe(false);

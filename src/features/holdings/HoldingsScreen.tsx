@@ -30,6 +30,7 @@ import { EmergencyCard, FixedExtras, GroupSection, Summary, type RowModel } from
 import { ByClass, ClassHeader, FloatingAdd, GoldFacts, SetAside, TabStrip, type SetAsideItem } from './HoldingsTabs.tsx';
 import { othersHoldNote } from '../../app/otherMembers.ts';
 import { ScopeSwitch, useScope, whose } from '../../app/scope.tsx';
+import { BrokerImport } from './BrokerImport.tsx';
 import { ImportStatement } from './ImportStatement.tsx';
 import { rowFact } from './rowFact.ts';
 import { useFixedIncomeFacts } from './useFixedIncomeFacts.ts';
@@ -53,6 +54,8 @@ export function HoldingsScreen({
   householdId,
   filter,
   holdingId,
+  brokerImport,
+  onBrokerImport,
 }: {
   privacy: boolean;
   /** For the privacy switch in a holding's own bar on a phone. */
@@ -62,6 +65,10 @@ export function HoldingsScreen({
   filter: Filter;
   /** The holding whose own screen this is, or null for the list. */
   holdingId: string | null;
+  /** Whether the page that imports a broker's file is open (`#/holdings?import=broker`); it replaces the list. */
+  brokerImport: boolean;
+  /** Open that page, or close it. */
+  onBrokerImport: (open: boolean) => void;
 }) {
   const hook = useHoldings(householdId);
   const { listing, rows: allRows, loading, problem, today, paidOut, paidOutFailed } = hook;
@@ -285,6 +292,21 @@ export function HoldingsScreen({
 
   const canWrite = listing.viewer.canRecord;
 
+  // The page that imports a broker's file has the screen, in place of the list.
+  if (brokerImport) {
+    return (
+      <BrokerImport
+        listing={listing}
+        onBack={() => {
+          onBrokerImport(false);
+        }}
+        onImported={() => {
+          void hook.reload();
+        }}
+      />
+    );
+  }
+
   // A holding's own screen.
   if (holdingId !== null) {
     return (
@@ -400,12 +422,29 @@ export function HoldingsScreen({
         />
       )}
       {canWrite && panel === 'import' && (
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              data-testid="open-broker-import"
+              onClick={() => {
+                // The page replaces the list, and the panel is not left open under it for when the person comes back.
+                setPanel(null);
+                onBrokerImport(true);
+              }}
+            >
+              Import a broker’s file
+            </button>
+            <p className="note mt-1.5">A Zerodha or INDmoney Excel file: what you hold, or the trades you made.</p>
+          </div>
         <ImportStatement
           listing={listing}
           onImported={() => {
             void hook.reload();
           }}
         />
+        </div>
       )}
 
       {listHoldings.length === 0 && !emergencyView ? (

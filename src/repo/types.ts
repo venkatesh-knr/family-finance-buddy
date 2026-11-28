@@ -351,6 +351,11 @@ export interface StatedBalanceRow {
   readonly asOf: IsoDate;
   /** The import that stated it, or null for a balance nobody imported. */
   readonly sourceBatchId: Uuid | null;
+  /**
+   * What a broker says was paid per unit on average, with its currency (build-plan step 7c). A stated figure and nothing more: it is never cost, gain, return or tax, which come from lots alone.
+   * The price is a decimal string, since a price carries places a minor unit would round.
+   */
+  readonly averagePrice: { readonly price: string; readonly currency: string } | null;
 }
 
 export interface Valuation {
