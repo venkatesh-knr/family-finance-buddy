@@ -19,8 +19,9 @@
 
 import { isIsoDate } from '../lib/dates.ts';
 import { sha256Hex } from '../lib/hash.ts';
-import { parseQuantity, quantityToNumeric } from '../lib/quantity.ts';
-import type { ExistingDisposal, ExistingLot, ExistingPosition, PlannedPosition, StatedPosition } from '../domain/broker/plan.ts';
+import { formatQuantity, parseQuantity, quantityToNumeric } from '../lib/quantity.ts';
+import type { ExistingDisposal, ExistingLot, PlannedPosition, StatedPosition } from '../domain/broker/plan.ts';
+import type { HeldRecord, StatedOnRecord } from '../domain/broker/preview.ts';
 import { supabase } from './client.ts';
 import { alreadyImported } from './imports.ts';
 import { toBigIntExact } from '../lib/guards.ts';
@@ -98,6 +99,12 @@ export function existingDisposalOf(row: { readonly id: string; readonly disposed
   return { id: row.id, disposedOn: row.disposed_on as ExistingDisposal['disposedOn'], quantity: parseQuantity(row.quantity), proceedsMinor: toBigIntExact(row.proceeds_minor, 'disposal.proceeds_minor') };
 }
 
+/** The quantity a holding states, and its day, from the columns `readExistingPositions` selects; null where it states none. */
+export function statedOnRecordOf(row: { readonly stated_quantity: string | null; readonly stated_as_at: string | null }): StatedOnRecord | null {
+  if (row.stated_quantity === null || row.stated_as_at === null) return null;
+  return { quantity: formatQuantity(parseQuantity(row.stated_quantity)), asOf: row.stated_as_at as StatedOnRecord['asOf'] };
+}
+
 /** The update that states a position's quantity and the broker's average price beside it. */
 export function statedUpdate(stated: StatedPosition, batchId: Uuid): Record<string, unknown> {
   return {
@@ -121,7 +128,7 @@ function asBrokerError(error: ProviderError): Error {
 }
 
 /** The instrument a spec already is for this household, matched on ISIN first, then on symbol, then on name. */
-async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<Uuid | null> {
+async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<{ readonly id: Uuid; readonly name: string | null } | null> {
   const client = supabase();
   const tries: readonly [string, string][] = [
     ...(spec.isin === null ? [] : ([['isin', spec.isin]] as [string, string][])),
@@ -129,33 +136,44 @@ async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<
     ['name', spec.name ?? spec.symbol],
   ];
   for (const [column, value] of tries) {
-    const { data, error } = await client.from('instrument').select('id').eq('household_id', householdId).eq(column, value).limit(1);
+    const { data, error } = await client.from('instrument').select('id, name').eq('household_id', householdId).eq(column, value).limit(1);
     if (error !== null) throw asBrokerError(error);
     const found = (data ?? [])[0];
-    if (found !== undefined) return String(found.id);
+    if (found !== undefined) return { id: String(found.id), name: found.name === null || found.name === undefined ? null : String(found.name) };
   }
   return null;
 }
 
-async function findHolding(householdId: Uuid, memberId: Uuid, instrumentId: Uuid): Promise<Uuid | null> {
-  const { data, error } = await supabase().from('holding').select('id').eq('household_id', householdId).eq('member_id', memberId).eq('instrument_id', instrumentId).limit(1);
+async function findHolding(householdId: Uuid, memberId: Uuid, instrumentId: Uuid): Promise<{ readonly id: Uuid; readonly stated: StatedOnRecord | null } | null> {
+  const { data, error } = await supabase()
+    .from('holding')
+    .select('id, stated_quantity::text, stated_as_at')
+    .eq('household_id', householdId)
+    .eq('member_id', memberId)
+    .eq('instrument_id', instrumentId)
+    .limit(1);
   if (error !== null) throw asBrokerError(error);
-  const found = (data ?? [])[0];
-  return found === undefined ? null : String(found.id);
+  const found = (data ?? [])[0] as unknown as { id: string; stated_quantity: string | null; stated_as_at: string | null } | undefined;
+  return found === undefined ? null : { id: String(found.id), stated: statedOnRecordOf(found) };
 }
 
 /**
  * What the household already holds of each instrument, for the member whose file it is: the lots and disposals the plan reads so it does not write a buy or a sale twice and can pair sales by
- * first in, first out. Keyed as the plan keys: ISIN, else symbol. An instrument the household does not have is simply absent.
+ * first in, first out, and the quantity the holding already states, which says whether a statement's figure is new, replaces one, or is older. Keyed as the plan keys: ISIN, else symbol.
+ * An instrument the household does not have is simply absent; one it has with no holding for this member is present with no lots, no sales and nothing stated.
  */
-export async function readExistingPositions(householdId: Uuid, memberId: Uuid, specs: readonly InstrumentSpec[]): Promise<ReadonlyMap<string, ExistingPosition>> {
+export async function readExistingPositions(householdId: Uuid, memberId: Uuid, specs: readonly InstrumentSpec[]): Promise<ReadonlyMap<string, HeldRecord>> {
   const client = supabase();
-  const out = new Map<string, ExistingPosition>();
+  const out = new Map<string, HeldRecord>();
   for (const spec of specs) {
-    const instrumentId = await findInstrument(householdId, spec);
-    if (instrumentId === null) continue;
-    const holdingId = await findHolding(householdId, memberId, instrumentId);
-    if (holdingId === null) continue;
+    const instrument = await findInstrument(householdId, spec);
+    if (instrument === null) continue;
+    const holding = await findHolding(householdId, memberId, instrument.id);
+    if (holding === null) {
+      out.set(positionKey(spec), { lots: [], disposals: [], name: instrument.name, stated: null });
+      continue;
+    }
+    const holdingId = holding.id;
     const [lots, disposals] = await Promise.all([
       client.from('lot').select('id, acquired_on, quantity::text, cost_minor::text').eq('holding_id', holdingId),
       client.from('disposal').select('id, disposed_on, quantity::text, proceeds_minor::text').eq('holding_id', holdingId),
@@ -165,6 +183,8 @@ export async function readExistingPositions(householdId: Uuid, memberId: Uuid, s
     out.set(positionKey(spec), {
       lots: (lots.data ?? []).map((row) => existingLotOf(row as never)),
       disposals: (disposals.data ?? []).map((row) => existingDisposalOf(row as never)),
+      name: instrument.name,
+      stated: holding.stated,
     });
   }
   return out;
@@ -172,7 +192,7 @@ export async function readExistingPositions(householdId: Uuid, memberId: Uuid, s
 
 async function findOrCreateInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<{ id: Uuid; created: boolean }> {
   const existing = await findInstrument(householdId, spec);
-  if (existing !== null) return { id: existing, created: false };
+  if (existing !== null) return { id: existing.id, created: false };
   const created = await supabase().from('instrument').insert(instrumentRow(householdId, spec)).select('id').single();
   if (created.error !== null) throw asBrokerError(created.error);
   return { id: String(created.data.id), created: true };
@@ -180,7 +200,7 @@ async function findOrCreateInstrument(householdId: Uuid, spec: InstrumentSpec): 
 
 async function findOrCreateHolding(householdId: Uuid, memberId: Uuid, instrumentId: Uuid): Promise<{ id: Uuid; created: boolean }> {
   const existing = await findHolding(householdId, memberId, instrumentId);
-  if (existing !== null) return { id: existing, created: false };
+  if (existing !== null) return { id: existing.id, created: false };
   // Zero, and not the broker's quantity: what is held is derived from the lots and sales written beside it, and the stated quantity has columns of its own.
   const created = await supabase().from('holding').insert({ household_id: householdId, member_id: memberId, instrument_id: instrumentId, quantity: '0' }).select('id').single();
   if (created.error !== null) throw asBrokerError(created.error);

@@ -216,3 +216,17 @@ rule and a rule cannot be dropped without the test failing
 **IC-R11 — A tile is 40px square on `--radius` (32px on `--radius` less 2px when compact) and always has a 1px border.** (§1)
 
 **IC-R12 — A tile's glyph, as painted at device pixel ratio 1, holds 3:1 against its fill.** The token table is the colour of a solid stroke and a thin one is rasterised, so this is measured from the pixels. (§5)
+
+## 8. The notice mark
+
+Drawn on the broker import boards (28 November 2026), and already built as `.notice-mark` in `src/styles/base.css`. It is the one mark for *something here needs you*. It is a character in a ring, not an icon from the tile set, and it always sits before a word that says the same thing.
+
+| Use | Mark | Word | Text colour | Role |
+|---|---|---|---|---|
+| Refused: not written, nothing to do here can put it right | `!` filled: fill and ring `--coral`, glyph `--surface` (`.attention-due`) | **Refused.** | `--coral` | `alert` |
+| Check: written, with a note to act on later | `!` in a 1px ring: ring and glyph `--brass` (`.attention-gap`) | **Check:** | `--ink` | none (it is a note) |
+| A neutral note | the caveat marker, a circle with a lowercase *i* (§3) | none | `--ink-2` | none |
+
+- **Size:** the mark is as tall as its line's text: `font-size: 0.6875em`, `height` and `min-width: 1.45em` of that, pill radius, weight 700.
+- **Never colour alone:** the filled and ringed shapes differ, and the word differs. A row says *Refused.* or *Check:* in bold before its sentence.
+- **Not the caveat marker:** the `!` is never drawn in a plain circle the size of the caveat marker without its word, because at 14px the two shapes are close (§3).

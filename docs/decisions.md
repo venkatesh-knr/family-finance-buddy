@@ -654,7 +654,7 @@ Broker files (`docs/build-plan.md` step 7c):
 
 - **A holdings statement is a stated quantity as at its day** (`stated_quantity`, `stated_as_at`, `stated_source_batch_id`), never a lot. A later date supersedes and an earlier one does not, as for eCAS in step 2.
 - **The broker's average price is kept, as a stated figure only,** on the stated row with its currency and date under the same supersede rule, and shown on the holding's detail in words (*Zerodha's average price ₹X on 30 Sep, as the broker states it*). It never enters cost, gain, return, tax or the allocation return column: those come from lots alone.
-- **A Zerodha tradewise exit is written as a lot and a disposal,** and the app's first-in-first-out matcher pairs them; the broker's pairing is not stored. Where first-in-first-out gives a different buy date than the broker's, the row is refused with a sentence. A buy that is already a lot (from eCAS or an earlier import) is matched by its source hash, or by date, units and cost, so no lot is written twice. Matches are shown in the preview.
+- **A Zerodha tradewise exit is written as a lot and a disposal,** and the app's first-in-first-out matcher pairs them; the broker's pairing is not stored. Where first-in-first-out gives a different buy date than the broker's, **the whole stock is refused** with a sentence naming both dates, and nothing for that stock is written; the other stocks in the file go ahead (the owner, 28 November 2026). A buy that is already a lot (from eCAS or an earlier import) is matched by its source hash, or by date, units and cost, so no lot is written twice. Matches are shown in the preview.
 - **INDmoney trades are lots and disposals in USD,** fractional units allowed, currency of record USD. Tax on them stays refused until the prescribed rate exists. Dividends are out of scope.
 - **The tax-year P&L and US-stock tax workbooks are not imported as data:** the reader recognises them and refuses with a sentence (*This is a tax summary. The app works out tax from your trades, so import the tradewise or trades file instead.*). Later, they may serve as a cross-check on the Tax screen and Schedule FA, the broker's figure beside the app's and never replacing it (`docs/later.md`).
 
@@ -667,3 +667,15 @@ Older:
 ## Closed months kept when a card is switched (27 November 2026, the owner)
 
 - **A month is closed for a card when it has a due dated on that month's last day** (a statement's or a typed one), the "month-end due recorded" reading of `card-cycles.md` 6.1: no stored flag and no table, since a closed month is derived. A card switched to its statement date starts from the month after its latest such due (`account.cycle_from`); earlier months stay as they were, and switching back is refused once a due is dated in or after that month. This supersedes "a card's cycle can be switched either way at any time and applies to every month" (20 November 2026) for any household with months closed, which is the launch blocker of `commercial-launch.md` section 11. Schema and domain first, shown for review; the screens are a later slice.
+
+## The broker import boards (28 November 2026)
+
+The owner's answers on the boards BrokerImportChoose to BrokerImportConfirm in `docs/design/vibrant-canvas.html`:
+
+- **A refused stock is refused whole** (above).
+- **No authenticator code is asked for on import, for now.** Whether an import needs a fresh code, as an export does, is deferred (`docs/later.md`). The import relies on the second factor the session already has.
+- **The wording follows the moment.** A preview says what *will* happen (*Nothing for INFY will be written.*); the result says what *did* (*Nothing for INFY was written.*). The same holds for every refusal and count.
+- **A stated quantity that is not written says why, in one of two words:** *Already in*, when the same figure for the same day is already stated, and *Older, not written*, when a later figure is already stated (the supersede rule above). The summary counts them apart: *3 are already in and 1 is older than what you have, so those are not written.*
+- **A refusal and a row to check carry the notice mark and a word** (`docs/design/icons.md` section 8): the filled coral mark and *Refused.* for what is not written; the brass ring and *Check:* for what is written with a note. A neutral note keeps the caveat marker.
+- **One member per import:** *Whose holdings are these?* applies to every file chosen. A file that cannot be read, and a tax workbook, are left out and the rest go ahead; if every file is refused there is no Next.
+- **The flow is choose, preview, then a summary with Import;** on a desktop it is a page in the 880 column, not a dialog. The preview shows no gain figure, the broker's or the app's.
