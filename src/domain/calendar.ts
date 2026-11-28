@@ -1,0 +1,184 @@
+/**
+ * What falls due, and when (docs/design/calendar.md; decided by the owner on 29 November 2026; docs/build-plan.md step 8).
+ *
+ * A **view**: no table, no write. Every event is worked out from a record that already exists, on the day it is read, so a renewal moved on a policy moves on the calendar and nothing can
+ * disagree with its source (CAL-I1). Pure: the sources are given, already read through the repository, and today is given (CAL-I2), so nothing here reads a clock or a database.
+ *
+ * Dates are calendar days in IST. An amount is the source's own figure in its own currency, never one worked out for the calendar, and no day has a total (CAL-I5). A date that is missing is
+ * not guessed (CAL-I3), and a source that is closed, lapsed, archived, paused or paid out has none (CAL-I6).
+ *
+ * **Overdue** (section 7): an event whose day has passed and whose source has not moved on, which is a renewal date not advanced, a recurring rule that has not posted, a deposit past its
+ * maturity and not paid out. It stays until the source moves, whatever the window starts at, since a renewal that quietly drops off a list when its date passes is the failure the calendar
+ * exists to prevent. A past occurrence that is only derived (a monthly premium, a later turn of a rule) is not shown: nothing says it is unpaid.
+ */
+
+import { addDays, daysBetween, type IsoDate } from '../lib/dates.ts';
+import type { Money } from '../lib/money.ts';
+import { addMonths } from './accrual.ts';
+import type { Cadence } from './annual-expense.ts';
+import { fixedIncomeView, type FixedIncomePosition } from './fixed-income.ts';
+
+export type EventKind = 'matures' | 'coupon' | 'policy' | 'payment' | 'expected';
+
+/** What the calendar opens when an event is pressed. */
+export interface EventSource {
+  readonly kind: 'holding' | 'policy' | 'recurring_rule' | 'income_rule';
+  readonly id: string;
+}
+
+export interface CalendarEvent {
+  readonly day: IsoDate;
+  readonly kind: EventKind;
+  /** The source's own name. */
+  readonly title: string;
+  /** The source's own figure in its own currency; null where it has none. */
+  readonly amount: Money | null;
+  /** The day has passed and the source has not moved on. */
+  readonly overdue: boolean;
+  /** Days from today to the event: negative once it is overdue. */
+  readonly daysAway: number;
+  readonly source: EventSource;
+  /** Whose it is, for the Mine and Household scope; null where the source has no member. */
+  readonly memberId: string | null;
+  /** A policy's premium that is also its renewal. Only on a policy's event. */
+  readonly renews?: boolean;
+  /** A deposit's maturity that is an assumed renewal of the bank's, not a term the bank has made. */
+  readonly projected?: boolean;
+}
+
+interface Owned {
+  readonly id: string;
+  readonly title: string;
+  readonly memberId: string | null;
+  readonly visibility: 'household' | 'personal';
+}
+
+export interface FixedIncomeSource extends Owned {
+  readonly position: FixedIncomePosition;
+  readonly isArchived: boolean;
+  /** A deposit or bond whose maturity has been paid out: the source has moved on. */
+  readonly paidOut: boolean;
+}
+
+export interface PolicySource extends Owned {
+  readonly premium: Money | null;
+  readonly cadence: Cadence;
+  /** The next renewal. A policy with none has no event. */
+  readonly renewalOn: IsoDate | null;
+  /** The day the last premium falls due, for a policy paid over a limited term. */
+  readonly premiumsEndOn: IsoDate | null;
+  readonly isLapsed: boolean;
+}
+
+/** A recurring expense or an income rule: they carry the same dates. */
+export interface RuleSource extends Owned {
+  readonly amount: Money;
+  readonly cadence: Cadence;
+  /** The next day it falls due and has not been posted. */
+  readonly nextDue: IsoDate;
+  readonly status: 'active' | 'paused' | 'archived';
+}
+
+export interface CalendarSources {
+  readonly fixedIncome: readonly FixedIncomeSource[];
+  readonly policies: readonly PolicySource[];
+  readonly expenseRules: readonly RuleSource[];
+  readonly incomeRules: readonly RuleSource[];
+}
+
+const MONTHS: Record<Cadence, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
+const KIND_ORDER: Record<EventKind, number> = { coupon: 0, matures: 1, policy: 2, payment: 3, expected: 4 };
+/** A guard against a window of centuries: no source steps more often than monthly, so this is far beyond any real window. */
+const MAX_STEPS = 1200;
+
+/**
+ * The events in a window, soonest first. `from` and `to` are IST days, both included; overdue events are included whatever `from` is. `viewer` is who is looking: the repository already
+ * narrows what each source returns to what the viewer may read, and a personal source that is another member's is left out here as well, so a calendar is never wider than its viewer.
+ */
+export function calendarEvents(input: {
+  readonly today: IsoDate;
+  readonly from: IsoDate;
+  readonly to: IsoDate;
+  readonly sources: CalendarSources;
+  readonly viewer: { readonly memberId: string };
+}): CalendarEvent[] {
+  const { today, from, to, sources, viewer } = input;
+  const events: CalendarEvent[] = [];
+
+  const visible = (source: Owned): boolean => source.visibility === 'household' || source.memberId === viewer.memberId;
+  const inWindow = (on: IsoDate): boolean => on >= from && on <= to;
+  const push = (event: Omit<CalendarEvent, 'overdue' | 'daysAway'>): void => {
+    const daysAway = daysBetween(today, event.day);
+    events.push({ ...event, overdue: daysAway < 0, daysAway });
+  };
+
+  for (const source of sources.fixedIncome) {
+    if (!visible(source) || source.isArchived || source.paidOut) continue;
+    const view = fixedIncomeView(source.position, today);
+    if (!view.ok) continue;
+    const origin = { source: { kind: 'holding' as const, id: source.id }, memberId: source.memberId, title: source.title };
+
+    if (view.kind === 'deposit') {
+      if (view.matured) {
+        // The last term ended and nobody has said it was paid out.
+        const last = [source.position.maturity, ...source.position.renewals.map((renewal) => renewal.maturity)].sort().pop() as IsoDate;
+        push({ ...origin, day: last, kind: 'matures', amount: view.maturityValue });
+      } else if (view.nextMaturity !== null && inWindow(view.nextMaturity)) {
+        push({ ...origin, day: view.nextMaturity, kind: 'matures', amount: view.maturityValue, ...(view.projected ? { projected: true } : {}) });
+      }
+      continue;
+    }
+
+    // A bond.
+    if (view.matured) {
+      push({ ...origin, day: source.position.maturity, kind: 'matures', amount: view.maturityValue });
+      continue;
+    }
+    if (view.repay === 'payout' && view.couponAmount !== null && source.position.couponFrequency !== null) {
+      const step = MONTHS[source.position.couponFrequency];
+      for (let k = 1; k <= MAX_STEPS; k += 1) {
+        const on = addMonths(source.position.start, k * step);
+        if (on > source.position.maturity || on > to) break;
+        if (on >= today && inWindow(on)) push({ ...origin, day: on, kind: 'coupon', amount: view.couponAmount });
+      }
+    }
+    if (inWindow(source.position.maturity)) push({ ...origin, day: source.position.maturity, kind: 'matures', amount: view.maturityValue });
+  }
+
+  for (const source of sources.policies) {
+    if (!visible(source) || source.isLapsed || source.renewalOn === null) continue;
+    const step = MONTHS[source.cadence];
+    const origin = { source: { kind: 'policy' as const, id: source.id }, memberId: source.memberId, title: source.title, amount: source.premium };
+    for (let k = 0; k <= MAX_STEPS; k += 1) {
+      const on = addMonths(source.renewalOn, k * step);
+      if (on > to || (source.premiumsEndOn !== null && on > source.premiumsEndOn)) break;
+      const renews = (k * step) % 12 === 0;
+      // The renewal date as recorded is shown even once it has passed; a derived premium before today is not.
+      if (k === 0 ? on < today || inWindow(on) : on >= today && inWindow(on)) push({ ...origin, day: on, kind: 'policy', renews });
+    }
+  }
+
+  const rules = (list: readonly RuleSource[], kind: 'payment' | 'expected', sourceKind: 'recurring_rule' | 'income_rule'): void => {
+    for (const source of list) {
+      if (!visible(source) || source.status !== 'active') continue;
+      const step = MONTHS[source.cadence];
+      const origin = { source: { kind: sourceKind, id: source.id }, memberId: source.memberId, title: source.title, amount: source.amount, kind };
+      for (let k = 0; k <= MAX_STEPS; k += 1) {
+        const on = addMonths(source.nextDue, k * step);
+        if (on > to) break;
+        if (k === 0 ? on < today || inWindow(on) : on >= today && inWindow(on)) push({ ...origin, day: on });
+      }
+    }
+  };
+  rules(sources.expenseRules, 'payment', 'recurring_rule');
+  rules(sources.incomeRules, 'expected', 'income_rule');
+
+  return events.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0)));
+}
+
+/** The first day of the window a calendar shows by default (today), and the last: the end of the third month counting this one. */
+export function defaultWindow(today: IsoDate, extraMonths = 0): { readonly from: IsoDate; readonly to: IsoDate } {
+  const months = 3 + extraMonths;
+  const first = `${today.slice(0, 7)}-01` as IsoDate;
+  return { from: today, to: addDays(addMonths(first, months), -1) };
+}

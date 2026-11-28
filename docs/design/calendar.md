@@ -2,7 +2,7 @@
 
 <!-- invariant-prefix: CAL -->
 
-*Written 29 November 2026 for `docs/build-plan.md` step 8. A design for the owner to decide, not a decision: the questions are in section 9, and nothing is built from it until they are answered. The blueprint's line is* **Calendar** `/calendar`: *every dated field on one timeline, with push reminders on the lead time you set per type* (`docs/blueprint.md`, the Calendar screen, and problem 12, "Nothing has a due date").
+*Written 29 November 2026 for `docs/build-plan.md` step 8, and **decided by the owner the same day: every question in section 9 is answered there**, and it is built in the slices of section 10. The blueprint's line is* **Calendar** `/calendar`: *every dated field on one timeline, with push reminders on the lead time you set per type* (`docs/blueprint.md`, the Calendar screen, and problem 12, "Nothing has a due date").
 
 ## 1. What it is, and what it is not
 
@@ -91,6 +91,21 @@ No push reminders; no email; no calendar file for another app (an `.ics` subscri
 8. **Premiums as well as renewals.** A policy has both: the renewal (the date the policy renews) and the premium (what is paid, on a cadence). Are they two events or one? Recommended: one event, the premium, saying *renews* where it is the renewal.
 9. **Lead times.** Rules carry their own `reminderDays`; maturities and renewals are fixed at 30. Until push exists, the lead time changes only how early an event is *called out* on the Overview. Leave as is, or give every kind a setting now?
 10. **Amount on a day.** A day with several amounts: show each, and a total per currency, or each only? The calendar never adds across currencies (CAL-I5).
+
+### The owner's answers (29 November 2026)
+
+1. **Where it lives.** **(c), both.** The whole agenda is behind More at `/calendar`, and the Overview has a short *Coming up* section with the next five events, overdue first, and *See all*.
+2. **Horizon.** The rest of this month and the next two, with *Show more* for the next three.
+3. **SIPs.** A **recurring rule with an investment category**. No SIP record of its own.
+4. **A loan’s instalment day.** Yes, an optional due day, **in its own later slice**, not now.
+5. **A card’s payment due.** Yes, from the latest statement’s due, **in its own later slice**.
+6. **Advance tax.** Only when the tax engine says an instalment is due; a later slice.
+7. **Scheme maturities.** PPF now, if its opening date and term give one; the others as they gain a date, in a later slice.
+8. **Premium and renewal.** **One event, the premium**, saying *Renews* where it is the renewal.
+9. **Lead times.** Left as they are until push reminders exist.
+10. **Amounts on a day.** Each is shown **on its own row, with no day total**. Never added across currencies (CAL-I5).
+
+Consequences for the sections above: the first version's inputs are the rows of section 2 marked *yes*, with a policy’s premium and renewal as one event (question 8); a card’s due, a loan’s due day, advance tax and the other schemes are later slices, each when its date is recorded (questions 4 to 7); the Overview’s *Coming up* is part of the screen slice (question 1); a day’s amounts have no total (question 10), which replaces the wording of section 6 and of question 10 above where they offered one.
 
 ## 10. The order of the work
 
