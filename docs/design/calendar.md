@@ -1,0 +1,101 @@
+# Calendar: what falls due, and when
+
+<!-- invariant-prefix: CAL -->
+
+*Written 29 November 2026 for `docs/build-plan.md` step 8. A design for the owner to decide, not a decision: the questions are in section 9, and nothing is built from it until they are answered. The blueprint's line is* **Calendar** `/calendar`: *every dated field on one timeline, with push reminders on the lead time you set per type* (`docs/blueprint.md`, the Calendar screen, and problem 12, "Nothing has a due date").
+
+## 1. What it is, and what it is not
+
+A **view**. It has no table, no migration and no write. Every event on it is worked out from a record that already exists, on the day it is read, so a renewal moved on a policy moves on the calendar and nothing can disagree with its source. This is the whole reason it sits late in the build plan: there is little to show until the things that carry dates exist.
+
+It is **not** a reminder system. Push reminders need the devices (build-plan step 6) and a notification channel the app does not have. Until then the calendar is what the Overview's *Needs attention* already is for the next thirty days (a policy renewal, a bond or deposit maturity), widened to everything dated and to a longer horizon, and read on purpose instead of surfaced.
+
+It is **not** a to-do list. An event has no *done* state of its own. It is over when its source moves on: a policy's renewal date changes when the policy is renewed, a recurring rule's next due moves when it posts, a deposit stops maturing when it has matured. Section 7 says what an overdue event is until then.
+
+## 2. The events, by where each date comes from
+
+| Event | The date is | Built today | Lead time today |
+|---|---|---|---|
+| A deposit or bond **matures** | `fixedIncomeView` → its maturity date (`src/domain/fixed-income.ts`) | yes | `MATURITY_NOTICE_DAYS`, 30 |
+| A bond **pays a coupon** | the same view's payouts (`fixedIncomePayouts`, `src/domain/invested.ts`) | yes | none |
+| A policy's **renewal** | `renewalsDue` → the policy's renewal date (`src/domain/protection.ts`) | yes | `RENEWAL_NOTICE_DAYS`, 30 |
+| A policy's **premium** | the next premium by its cadence from its start, to its last premium date or its lapse (`premiumsPerYear`, `cumulativePremiums`) | derivable | none |
+| A **recurring expense** (rent, a subscription, an EMI typed as a rule) | `RecurringRule.nextDue` | yes | the rule's own `reminderDays` |
+| **Money expected** (a salary, rent received) | `IncomeRule.nextDue` | yes | the rule's own `reminderDays` |
+| A **card's payment due** | the due a card statement states (`docs/design/card-cycles.md`) | the dues are recorded; no screen reads them as dates | none |
+| A **loan's instalment** | needs a due day: `Liability` has an instalment and a cadence and **no day** | no | none |
+| An **advance-tax instalment** | 15 June, 15 September, 15 December, 15 March, as rules | no (the tax engine's *Still ahead*) | none |
+| A **scheme's maturity** (PPF's fifteenth year, an NSC's term) | the scheme's start and its term | PPF has an opening date; the others do not | none |
+| An **RSU vest** | the vesting schedule | no (the Global screen is not built) | none |
+
+The first version reads the rows marked *yes*. Each later row joins the calendar when the step that records its date lands, and the calendar changes by one more input and nothing else (section 5).
+
+## 3. The rule that makes it safe
+
+**CAL-I1 — Every event is derived from a record and none is stored.** There is no event table. A test shows that the calendar of a set of records, read twice with one record changed in between, differs by exactly the events of that record.
+
+**CAL-I2 — Dates are calendar days in IST, and the function is given today.** It reads no clock. A renewal on 31 March is on 31 March whatever the device says, and "overdue" is worked out against the day it is given.
+
+**CAL-I3 — A date that is missing is not guessed.** A policy with no renewal date, a loan with no due day, a bond with terms the engine refuses: none has an event. They are not listed as undated either: a list of things with no date is a different screen.
+
+**CAL-I4 — An event is the viewer's to see only if its source is.** The calendar reads through the repository, so what the household's policies and the viewer's role let them read is what it can show: a member's personal policy or rule is not on another member's calendar. A test shows it for a personal rule and a personal holding.
+
+**CAL-I5 — An amount keeps its currency and is never added across currencies.** A day's total is per currency, and a day with a rupee and a dollar amount shows both. The amount is the source's own figure, never one worked out for the calendar.
+
+**CAL-I6 — Closed, lapsed, archived and ended sources have no events.** A lapsed policy, a closed loan, a paused rule, an archived holding and a deposit that has matured and been paid out are not on it.
+
+## 4. The function
+
+A pure function in `src/domain/calendar.ts`, tests first:
+
+```
+calendarEvents({ today, from, to, sources }) → Event[]
+```
+
+`sources` is one input per kind in section 2, each already read through the repository and already narrowed to what the viewer may see. `from` and `to` are IST days. It returns events sorted by day, then by kind, then by name, each with its **day**, its **kind**, a **title** (the source's own name), an optional **amount** (a `Money`, in its own currency), whether it is **overdue** against `today`, how many **days away** it is, and a **reference** to its source (`{kind, id}`) so the screen can open it. Nothing else: no sentence is built here.
+
+A recurring source (a rule, a premium, a coupon) is expanded across the window by its cadence from its next date, and stops at its end. A window may contain several occurrences of one rule; each is an event.
+
+## 5. How a new input joins
+
+One new source in `sources`, one new `kind`, and one test of its dates against its own domain function. The advance-tax instalments, when the tax engine has them, are rows in `tax_rule` (the dates of a statutory instalment change with the Budget, as a rate does: dated rows, never constants). The calendar never carries a date of its own.
+
+## 6. The screen
+
+The screen is not designed yet; the boards are to be drawn (section 10). What this document commits to, so that they are drawn to something:
+
+- **An agenda, not a month grid, first.** A phone is the main device (the owner, passim), and a month grid of dots says *something is due* and not *what*. The agenda is the days that have events, soonest first, each day a soft panel of its events, under a heading for the stretch it is in: **Overdue**, **This week**, **Later this month**, then each month.
+- **A row** says what it is (the title), the kind in words and a mark (never colour alone), the amount if there is one, and how far away it is (*in 4 days*, *today*, *3 days ago*). Pressing it opens its source.
+- **A horizon** of the rest of this month and the next two, with *Show more* for the next three. Not a calendar the person pages through: an agenda that is short because it is dated.
+- **A filter by kind**, and a **member** filter where the household has more than one, following the Mine / Household scope the Overview and Holdings share (`src/app/scope.tsx`).
+- **Empty**: *Nothing is due in the next three months.* and, where a household has no dated records at all, a line saying which records make events (a policy with a renewal date, a deposit, a recurring rule).
+- Where it lives: section 9, question 1.
+
+## 7. Overdue
+
+An event whose day has passed and whose source has not moved on is **overdue**: a premium not marked paid, a rule that has not posted, a renewal date that has not been advanced. It stays under **Overdue** until the source moves, because a renewal that quietly drops off a list when its date passes is the failure the calendar exists to prevent (blueprint problem 12). It says how long ago (*3 days ago*), and carries the *Check:* mark (`docs/design/icons.md` section 8): it is not an error, it is something to act on.
+
+## 8. What this does not do
+
+No push reminders; no email; no calendar file for another app (an `.ics` subscription is a feature of its own, and a URL that carries a household's dates is a privacy decision); no editing of a date here; no "mark as done"; no cash-flow forecast (the blueprint's third line under the calendar, *Cash-flow forecast*, is a different function over the same events and gets its own design); no past beyond what is overdue.
+
+## 9. Questions for the owner
+
+1. **Where does it live?** The bar has five places and a thumb cannot aim at more (`docs/design/conformance.md`, *Primary navigation*). Options: (a) behind **More**, with the Overview's *Needs attention* linking to it; (b) a **Coming up** section on the Overview, with a link to the whole agenda; (c) both. The blueprint says `/calendar`, which is a screen of its own. Recommended: (c), a short *Coming up* on the Overview and the whole agenda behind More.
+2. **How far ahead?** The rest of this month and two more, with a way to see three more (section 6), or a different default.
+3. **SIPs.** The blueprint names *SIP debits*. Is a SIP a **recurring rule** with an investment category (so it is already an event), or does a SIP deserve a record of its own with the fund it buys? Recommended: a recurring rule, until a SIP needs a fund.
+4. **A loan's instalment date.** A liability has an instalment and a cadence and no day. Add a due day (a column, a migration, a field in the loan's form) so a loan has events? Recommended: yes, optional, in its own slice.
+5. **A card's payment due.** The statement a card import reads states a due date. Show it as an event? It is the most expensive date to miss. Recommended: yes, from the latest statement's due.
+6. **Advance tax.** Show the four statutory instalments from a household's tax step on, for a household that has any tax to pay in advance, or never? Recommended: when the tax engine says an advance instalment is due for the year, and not before.
+7. **Scheme maturities.** PPF has an opening date and a fifteen-year term; the other schemes have no date. Show PPF's now, and the rest as they gain a date?
+8. **Premiums as well as renewals.** A policy has both: the renewal (the date the policy renews) and the premium (what is paid, on a cadence). Are they two events or one? Recommended: one event, the premium, saying *renews* where it is the renewal.
+9. **Lead times.** Rules carry their own `reminderDays`; maturities and renewals are fixed at 30. Until push exists, the lead time changes only how early an event is *called out* on the Overview. Leave as is, or give every kind a setting now?
+10. **Amount on a day.** A day with several amounts: show each, and a total per currency, or each only? The calendar never adds across currencies (CAL-I5).
+
+## 10. The order of the work
+
+1. **This document**, with the owner's answers.
+2. **The boards** (`Calendar`, `CalendarEmpty`, and a *Coming up* on the Overview if question 1 is (b) or (c)), drawn in `docs/design/vibrant-canvas.html` from a Cowork prompt, in both themes and at 375 and the 1280 desktop.
+3. **The domain**, tests first: `calendarEvents` over the inputs marked *yes*, with the six invariants asserted.
+4. **The screen**, from the boards: the agenda, the filters, the empty state, and the Overview's *Coming up* if chosen.
+5. **Each later input**, one slice each as its step lands: a card's due, a loan's due day, advance tax, scheme maturities.
