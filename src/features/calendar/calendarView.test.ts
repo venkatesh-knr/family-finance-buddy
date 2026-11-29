@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CalendarEvent, EventKind } from '../../domain/calendar.ts';
 import { daysBetween } from '../../lib/dates.ts';
 import { money } from '../../lib/money.ts';
-import { agenda, dayTitle, eventTile, filterLine, kindWord, monthsText, nothingDue, rangeText, sourceScreen, whenPhrase } from './calendarView.ts';
+import { agenda, comingUp, dayTitle, inScope, eventTile, filterLine, kindWord, monthsText, nothingDue, rangeText, sourceScreen, whenPhrase } from './calendarView.ts';
 
 const TODAY = '2026-11-16';
 
@@ -132,5 +132,45 @@ describe('the agenda for a given today (Monday 16 November 2026)', () => {
     expect(list.map((section) => section.heading)).toEqual(['This week', 'December', 'January']);
     expect(list[0]?.note).toBe('· 27 Nov to 3 Dec');
     expect(list[0]?.days.map((day) => day.day)).toEqual(['2026-11-30', '2026-12-02']);
+  });
+});
+
+describe('Coming up on the Overview', () => {
+  const list = [
+    event('2026-11-13', { title: 'Overdue one' }),
+    event('2026-11-16', { title: 'Today' }),
+    event('2026-11-17'),
+    event('2026-11-19'),
+    event('2026-11-30'),
+    event('2026-12-05'),
+    event('2027-03-01'),
+  ];
+
+  it('is the next five, overdue first', () => {
+    const next = comingUp(list, '2027-01-31');
+    expect(next).toHaveLength(5);
+    expect(next.map((entry) => entry.day)).toEqual(['2026-11-13', '2026-11-16', '2026-11-17', '2026-11-19', '2026-11-30']);
+    expect(next[0]?.overdue).toBe(true);
+  });
+
+  it('keeps to the window the Calendar opens on, but never drops an overdue event for it', () => {
+    expect(comingUp(list, '2026-11-17').map((entry) => entry.day)).toEqual(['2026-11-13', '2026-11-16', '2026-11-17']);
+    expect(comingUp([event('2026-11-01')], '2026-11-16')).toHaveLength(1);
+  });
+
+  it('is shorter than five where there are fewer, and empty where there are none', () => {
+    expect(comingUp(list.slice(0, 2), '2027-01-31')).toHaveLength(2);
+    expect(comingUp([], '2027-01-31')).toEqual([]);
+  });
+});
+
+describe('the scope an event list is read in', () => {
+  const mine = event('2026-11-17', { memberId: 'm1' });
+  const theirs = event('2026-11-18', { memberId: 'm2' });
+  const household = event('2026-11-19', { memberId: null });
+
+  it('keeps a member’s own and the household’s in Mine, and everything in Household', () => {
+    expect(inScope([mine, theirs, household], true, 'm1')).toEqual([mine, household]);
+    expect(inScope([mine, theirs, household], false, 'm1')).toEqual([mine, theirs, household]);
   });
 });

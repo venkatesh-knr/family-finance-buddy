@@ -185,3 +185,22 @@ export function sourceScreen(event: Pick<CalendarEvent, 'source'>): { readonly s
       return { screen: 'money', filters: {} };
   }
 }
+
+/** How many events the Overview's Coming up shows. */
+export const COMING_UP_COUNT = 5;
+
+/**
+ * The next few events for the Overview's Coming up: overdue first, then soonest, as `calendarEvents` returns them, within the window the
+ * Calendar opens on. The events are given sorted by day, so overdue ones (the earliest days) come first without a second sort.
+ */
+export function comingUp(events: readonly CalendarEvent[], through: IsoDate, count = COMING_UP_COUNT): readonly CalendarEvent[] {
+  return events.filter((event) => event.overdue || event.day <= through).slice(0, count);
+}
+
+/**
+ * The events in the scope the Mine and Household switch is set to. A source with no member (a floater policy) is the household's, and stays in a
+ * personal view as a household debt does. A household of one member has no switch, and both are the same list.
+ */
+export function inScope(events: readonly CalendarEvent[], mineOnly: boolean, viewerMemberId: string | null): readonly CalendarEvent[] {
+  return mineOnly ? events.filter((event) => event.memberId === null || event.memberId === viewerMemberId) : events;
+}
