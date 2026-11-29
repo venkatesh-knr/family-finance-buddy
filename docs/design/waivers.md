@@ -76,12 +76,3 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 ## card-cycles.md
 
 - CY-I11 — not built: the first-cycle state *started from the statement's previous balance* is not said apart from a cycle, since a balance does not record whether it was a statement's printed previous balance; the other states are said in the close and on the month card (card-cycles.md §8.2, slice 5) — 2026-11-20
-
-## calendar.md
-
-- CAL-I1 — not built: a design for the owner's answers (calendar.md §9); the derivation test lands with `calendarEvents` in the domain slice (build-plan step 8) — 2026-11-29
-- CAL-I2 — not built: the same slice; the function takes today and reads no clock — 2026-11-29
-- CAL-I3 — not built: the same slice; a missing date gives no event — 2026-11-29
-- CAL-I4 — not built: asserted when the screen reads its sources through the repository (the screen slice, build-plan step 8) — 2026-11-29
-- CAL-I5 — not built: the domain slice; a day's amounts are per currency — 2026-11-29
-- CAL-I6 — not built: the domain slice; closed, lapsed, archived and ended sources have no events — 2026-11-29

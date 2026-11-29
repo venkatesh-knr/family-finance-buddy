@@ -1,0 +1,315 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { money } from '../lib/money.ts';
+import type { IsoDate } from '../lib/dates.ts';
+import { calendarEvents, type CalendarEvent, type CalendarSources, type FixedIncomeSource, type PolicySource, type RuleSource } from './calendar.ts';
+import type { FixedIncomePosition } from './fixed-income.ts';
+
+/**
+ * What falls due, and when (docs/design/calendar.md; the owner's answers of 29 November 2026). The sources are invented; today is given, as the function reads no clock.
+ */
+
+const inr = (minor: number) => money(BigInt(minor), 'INR');
+const usd = (minor: number) => money(BigInt(minor), 'USD');
+const day = (value: string) => value as IsoDate;
+
+const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [] };
+const viewer = { memberId: 'me' };
+
+const deposit = (over: Partial<FixedIncomePosition> = {}): FixedIncomePosition => ({
+  holdingId: 'h1',
+  kind: 'deposit',
+  principal: inr(10_000_000),
+  ratePct: '7.5',
+  start: day('2025-12-10'),
+  maturity: day('2026-12-10'),
+  compounding: 'yearly',
+  couponFrequency: null,
+  autoRenew: false,
+  renewalRatePct: null,
+  repayMode: null,
+  renewals: [],
+  ...over,
+});
+
+const bond = (over: Partial<FixedIncomePosition> = {}): FixedIncomePosition => ({
+  holdingId: 'b1',
+  kind: 'bond',
+  principal: inr(10_000_000),
+  ratePct: '10',
+  start: day('2025-09-01'),
+  maturity: day('2028-09-01'),
+  compounding: null,
+  couponFrequency: 'half_yearly',
+  autoRenew: false,
+  renewalRatePct: null,
+  repayMode: null,
+  renewals: [],
+  ...over,
+});
+
+const holding = (position: FixedIncomePosition, over: Partial<FixedIncomeSource> = {}): FixedIncomeSource => ({
+  id: position.holdingId,
+  title: position.kind === 'deposit' ? 'SBI FD 2' : 'GOI bond',
+  memberId: 'me',
+  visibility: 'household',
+  position,
+  isArchived: false,
+  paidOut: false,
+  ...over,
+});
+
+const policy = (over: Partial<PolicySource> = {}): PolicySource => ({
+  id: 'p1',
+  title: 'HDFC Life term plan',
+  memberId: 'me',
+  visibility: 'household',
+  premium: inr(1_840_000),
+  cadence: 'yearly',
+  renewalOn: day('2026-12-02'),
+  premiumsEndOn: null,
+  isLapsed: false,
+  ...over,
+});
+
+const rule = (over: Partial<RuleSource> = {}): RuleSource => ({
+  id: 'r1',
+  title: 'Rent',
+  memberId: 'me',
+  visibility: 'household',
+  amount: inr(3_200_000),
+  cadence: 'monthly',
+  nextDue: day('2026-12-01'),
+  status: 'active',
+  ...over,
+});
+
+const read = (sources: Partial<CalendarSources>, today = '2026-11-29', from = '2026-11-29', to = '2027-02-28', who = viewer) =>
+  calendarEvents({ today: day(today), from: day(from), to: day(to), sources: { ...none, ...sources }, viewer: who });
+
+const summary = (events: readonly CalendarEvent[]) => events.map((event) => `${event.day} ${event.kind} ${event.title}`);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('the events that exist today', () => {
+  it('a deposit matures on its maturity day, for its maturity value, and says how far away that is', () => {
+    const events = read({ fixedIncome: [holding(deposit())] });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ day: '2026-12-10', kind: 'matures', title: 'SBI FD 2', overdue: false, daysAway: 11, source: { kind: 'holding', id: 'h1' } });
+    expect(events[0]?.amount).toEqual(inr(10_750_000));
+  });
+
+  it('a bond pays a coupon each time its frequency comes round, to its maturity, and matures on its last day', () => {
+    const events = read({ fixedIncome: [holding(bond())] }, '2026-11-29', '2026-11-29', '2027-09-30');
+    expect(summary(events)).toEqual(['2027-03-01 coupon GOI bond', '2027-09-01 coupon GOI bond']);
+    expect(events[0]?.amount).toEqual(inr(500_000));
+  });
+
+  it('a bond maturing in the window has its maturity too', () => {
+    const events = read({ fixedIncome: [holding(bond({ maturity: day('2027-03-01') }))] }, '2026-11-29', '2026-11-29', '2027-03-31');
+    expect(summary(events)).toEqual(['2027-03-01 coupon GOI bond', '2027-03-01 matures GOI bond']);
+  });
+
+  it('a policy’s premium is one event on its renewal day, saying it renews', () => {
+    const events = read({ policies: [policy()] });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ day: '2026-12-02', kind: 'policy', title: 'HDFC Life term plan', renews: true, source: { kind: 'policy', id: 'p1' } });
+    expect(events[0]?.amount).toEqual(inr(1_840_000));
+  });
+
+  it('a monthly policy has a premium each month from its renewal day, and says renews only on the twelfth', () => {
+    const events = read({ policies: [policy({ cadence: 'monthly', renewalOn: day('2026-12-02'), premium: inr(150_000) })] }, '2026-11-29', '2026-11-29', '2027-12-31');
+    expect(events).toHaveLength(13);
+    expect(events.filter((event) => event.renews).map((event) => event.day)).toEqual(['2026-12-02', '2027-12-02']);
+    expect(events[1]).toMatchObject({ day: '2027-01-02', renews: false });
+  });
+
+  it('a recurring expense falls due on its next day and each cadence after it, across the window', () => {
+    const events = read({ expenseRules: [rule()] }, '2026-11-29', '2026-11-29', '2027-02-28');
+    expect(summary(events)).toEqual(['2026-12-01 payment Rent', '2027-01-01 payment Rent', '2027-02-01 payment Rent']);
+    expect(events[0]?.amount).toEqual(inr(3_200_000));
+  });
+
+  it('a quarterly and a yearly rule step by their cadence', () => {
+    const events = read({ expenseRules: [rule({ cadence: 'quarterly', nextDue: day('2026-12-15') }), rule({ id: 'r2', title: 'Insurance', cadence: 'yearly', nextDue: day('2027-01-20') })] }, '2026-11-29', '2026-11-29', '2027-06-30');
+    expect(summary(events)).toEqual(['2026-12-15 payment Rent', '2027-01-20 payment Insurance', '2027-03-15 payment Rent', '2027-06-15 payment Rent']);
+  });
+
+  it('money expected is an income rule, on its own kind', () => {
+    const events = read({ incomeRules: [rule({ id: 'i1', title: 'Salary', amount: inr(18_500_000), nextDue: day('2026-12-01') })] }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: 'expected', title: 'Salary', source: { kind: 'income_rule', id: 'i1' } });
+  });
+
+  it('a SIP is a recurring rule, so it is a payment with the rule’s own amount in its own currency', () => {
+    const events = read({ expenseRules: [rule({ id: 's1', title: 'Vanguard S&P 500 SIP', amount: usd(20_000), nextDue: day('2026-12-05') })] }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(events[0]?.amount).toEqual(usd(20_000));
+  });
+});
+
+describe('the window', () => {
+  it('includes its first and last day, and nothing outside', () => {
+    const events = read({ expenseRules: [rule({ nextDue: day('2026-12-01') })] }, '2026-11-29', '2026-12-01', '2027-01-01');
+    expect(summary(events)).toEqual(['2026-12-01 payment Rent', '2027-01-01 payment Rent']);
+    expect(read({ expenseRules: [rule({ nextDue: day('2026-12-01') })] }, '2026-11-29', '2026-12-02', '2026-12-31')).toEqual([]);
+  });
+
+  it('is sorted by day, then by kind, then by title', () => {
+    const events = read({
+      policies: [policy({ renewalOn: day('2026-12-10'), title: 'Zeta' })],
+      fixedIncome: [holding(deposit({ maturity: day('2026-12-10') }), { title: 'Alpha FD' })],
+      expenseRules: [rule({ nextDue: day('2026-12-10'), title: 'Rent' }), rule({ id: 'r3', nextDue: day('2026-12-10'), title: 'Cable' })],
+    }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(summary(events)).toEqual(['2026-12-10 matures Alpha FD', '2026-12-10 policy Zeta', '2026-12-10 payment Cable', '2026-12-10 payment Rent']);
+  });
+});
+
+describe('overdue: a day has passed and its source has not moved on', () => {
+  it('a recurring rule whose next day has passed is overdue, and says how many days ago', () => {
+    const events = read({ expenseRules: [rule({ nextDue: day('2026-11-26') })] }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(events[0]).toMatchObject({ day: '2026-11-26', overdue: true, daysAway: -3 });
+    expect(events[1]).toMatchObject({ day: '2026-12-26', overdue: false });
+  });
+
+  it('is shown whatever the window starts at, since a renewal that drops off a list when its day passes is what the calendar is for', () => {
+    const events = read({ policies: [policy({ renewalOn: day('2026-11-01') })] }, '2026-11-29', '2026-12-15', '2027-02-28');
+    expect(events[0]).toMatchObject({ day: '2026-11-01', overdue: true, daysAway: -28, renews: true });
+  });
+
+  it('a deposit past its maturity that has not been paid out is overdue on its maturity day', () => {
+    const events = read({ fixedIncome: [holding(deposit({ maturity: day('2026-11-20') }))] });
+    expect(events[0]).toMatchObject({ day: '2026-11-20', kind: 'matures', overdue: true, daysAway: -9 });
+  });
+
+  it('today is not overdue', () => {
+    const events = read({ expenseRules: [rule({ nextDue: day('2026-11-29') })] }, '2026-11-29', '2026-11-29', '2026-11-30');
+    expect(events[0]).toMatchObject({ overdue: false, daysAway: 0 });
+  });
+
+  it('shows no past premium of a monthly policy but the renewal that has not moved on', () => {
+    const events = read({ policies: [policy({ cadence: 'monthly', renewalOn: day('2026-09-02'), premium: inr(150_000) })] }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(events.filter((event) => event.overdue).map((event) => event.day)).toEqual(['2026-09-02']);
+    expect(events.filter((event) => !event.overdue).map((event) => event.day)).toEqual(['2026-12-02']);
+  });
+});
+
+describe('CAL-I1 — every event is derived from a record, and none is stored', () => {
+  it('reading twice with one record changed differs by exactly that record’s events', () => {
+    const base: Partial<CalendarSources> = { expenseRules: [rule()], policies: [policy()] };
+    const before = read(base);
+    const after = read({ ...base, policies: [policy({ renewalOn: day('2026-12-20') })] });
+    expect(before.filter((event) => event.source.kind !== 'policy')).toEqual(after.filter((event) => event.source.kind !== 'policy'));
+    expect(before.find((event) => event.source.kind === 'policy')?.day).toBe('2026-12-02');
+    expect(after.find((event) => event.source.kind === 'policy')?.day).toBe('2026-12-20');
+  });
+
+  it('is the same when read twice from the same records', () => {
+    const sources = { expenseRules: [rule()], fixedIncome: [holding(deposit())] };
+    expect(read(sources)).toEqual(read(sources));
+  });
+});
+
+describe('CAL-I2 — dates are calendar days and the function is given today', () => {
+  it('reads no clock: the same answer whatever the machine thinks the date is', () => {
+    const sources = { expenseRules: [rule({ nextDue: day('2026-11-26') })] };
+    const normal = read(sources);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2031-01-01T00:00:00Z'));
+    expect(read(sources)).toEqual(normal);
+    vi.setSystemTime(new Date('2019-06-01T23:59:59Z'));
+    expect(read(sources)).toEqual(normal);
+  });
+
+  it('works out overdue and the distance from the day it is given', () => {
+    const sources = { policies: [policy({ renewalOn: day('2026-12-02') })] };
+    expect(read(sources, '2026-12-01')[0]).toMatchObject({ overdue: false, daysAway: 1 });
+    expect(read(sources, '2026-12-03', '2026-12-03')[0]).toMatchObject({ overdue: true, daysAway: -1 });
+  });
+
+  it('puts a renewal on 31 March on 31 March', () => {
+    expect(read({ policies: [policy({ renewalOn: day('2027-03-31') })] }, '2027-03-01', '2027-03-01', '2027-04-30')[0]?.day).toBe('2027-03-31');
+  });
+});
+
+describe('CAL-I3 — a date that is missing is not guessed', () => {
+  it('a policy with no renewal date has no event, and is not listed as undated either', () => {
+    expect(read({ policies: [policy({ renewalOn: null })] })).toEqual([]);
+  });
+
+  it('a deposit or bond whose terms the engine refuses has no event', () => {
+    const broken = deposit({ renewals: [{ start: day('2030-01-01'), maturity: day('2031-01-01'), principal: inr(1), ratePct: '5', compounding: 'yearly' }] });
+    expect(read({ fixedIncome: [holding(broken)] })).toEqual([]);
+    expect(read({ fixedIncome: [holding(bond({ couponFrequency: null, repayMode: 'payout' }))] }, '2026-11-29', '2026-11-29', '2027-06-30')).toEqual([]);
+  });
+
+  it('a policy with no premium still has its renewal, with no amount', () => {
+    const events = read({ policies: [policy({ premium: null })] });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.amount).toBeNull();
+  });
+});
+
+describe('CAL-I4 — an event is the viewer’s to see only if its source is', () => {
+  it('leaves out another member’s personal rule and personal holding, and keeps the viewer’s own and the household’s', () => {
+    const events = read({
+      expenseRules: [
+        rule({ id: 'mine', title: 'My private rule', visibility: 'personal', memberId: 'me' }),
+        rule({ id: 'theirs', title: 'Their private rule', visibility: 'personal', memberId: 'other' }),
+        rule({ id: 'shared', title: 'Shared rule', visibility: 'household', memberId: 'other' }),
+      ],
+      fixedIncome: [holding(deposit(), { id: 'h-theirs', title: 'Their private FD', visibility: 'personal', memberId: 'other' }), holding(deposit({ holdingId: 'h-mine' }), { title: 'My private FD', visibility: 'personal', memberId: 'me' })],
+    });
+    const titles = events.map((event) => event.title);
+    expect(titles).toContain('My private rule');
+    expect(titles).toContain('Shared rule');
+    expect(titles).toContain('My private FD');
+    expect(titles).not.toContain('Their private rule');
+    expect(titles).not.toContain('Their private FD');
+  });
+
+  it('a contributor sees only their own personal sources', () => {
+    const events = read({ incomeRules: [rule({ id: 'i1', title: 'Partner’s bonus', visibility: 'personal', memberId: 'partner' })] }, '2026-11-29', '2026-11-29', '2027-02-28', { memberId: 'contributor' });
+    expect(events).toEqual([]);
+  });
+});
+
+describe('CAL-I5 — an amount keeps its currency and is never added across currencies', () => {
+  it('a day with a rupee and a dollar event has both, each in its own, and no total', () => {
+    const events = read({
+      expenseRules: [rule({ id: 'a', title: 'Rent', amount: inr(3_200_000), nextDue: day('2026-12-05') }), rule({ id: 'b', title: 'Vanguard SIP', amount: usd(20_000), nextDue: day('2026-12-05') })],
+    }, '2026-11-29', '2026-11-29', '2026-12-31');
+    expect(events.map((event) => event.amount?.currency).sort()).toEqual(['INR', 'USD']);
+    for (const event of events) expect(Object.keys(event)).not.toContain('total');
+  });
+
+  it('is the source’s own figure, not one worked out for the calendar', () => {
+    const events = read({ policies: [policy({ premium: inr(1_840_001) })] });
+    expect(events[0]?.amount).toEqual(inr(1_840_001));
+  });
+});
+
+describe('CAL-I6 — closed, lapsed, archived, paused and paid-out sources have no events', () => {
+  it('a lapsed policy has none', () => {
+    expect(read({ policies: [policy({ isLapsed: true })] })).toEqual([]);
+  });
+
+  it('a paused and an archived rule have none', () => {
+    expect(read({ expenseRules: [rule({ status: 'paused' }), rule({ id: 'r2', status: 'archived' })], incomeRules: [rule({ id: 'i', status: 'paused' })] })).toEqual([]);
+  });
+
+  it('an archived holding has none, and neither has a deposit that matured and was paid out', () => {
+    expect(read({ fixedIncome: [holding(deposit(), { isArchived: true })] })).toEqual([]);
+    expect(read({ fixedIncome: [holding(deposit({ maturity: day('2026-11-20') }), { paidOut: true })] })).toEqual([]);
+  });
+
+  it('a policy’s premiums stop at the end of its premium term', () => {
+    const events = read({ policies: [policy({ cadence: 'monthly', renewalOn: day('2026-12-02'), premiumsEndOn: day('2027-01-15') })] }, '2026-11-29', '2026-11-29', '2027-06-30');
+    expect(events.map((event) => event.day)).toEqual(['2026-12-02', '2027-01-02']);
+  });
+
+  it('a bond’s coupons stop at its maturity', () => {
+    const events = read({ fixedIncome: [holding(bond({ maturity: day('2027-03-01') }))] }, '2026-11-29', '2026-11-29', '2028-12-31');
+    expect(events.filter((event) => event.kind === 'coupon').map((event) => event.day)).toEqual(['2027-03-01']);
+  });
+});

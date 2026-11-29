@@ -679,3 +679,18 @@ The owner's answers on the boards BrokerImportChoose to BrokerImportConfirm in `
 - **A refusal and a row to check carry the notice mark and a word** (`docs/design/icons.md` section 8): the filled coral mark and *Refused.* for what is not written; the brass ring and *Check:* for what is written with a note. A neutral note keeps the caveat marker.
 - **One member per import:** *Whose holdings are these?* applies to every file chosen. A file that cannot be read, and a tax workbook, are left out and the rest go ahead; if every file is refused there is no Next.
 - **The flow is choose, preview, then a summary with Import;** on a desktop it is a page in the 880 column, not a dialog. The preview shows no gain figure, the broker's or the app's.
+
+## Calendar (29 November 2026, the owner)
+
+The owner's answers to `docs/design/calendar.md` section 9, which is now decided (`docs/build-plan.md` step 8; no migration, since it is a view):
+
+- **Where it lives** (1). **(c), both.** The whole agenda is behind More at `/calendar`, and the Overview has a short *Coming up* section with the next five events, overdue first, and *See all*.
+- **Horizon** (2). The rest of this month and the next two, with *Show more* for the next three.
+- **SIPs** (3). A **recurring rule with an investment category**. No SIP record of its own.
+- **A loan’s instalment day** (4). Yes, an optional due day, **in its own later slice**, not now.
+- **A card’s payment due** (5). Yes, from the latest statement’s due, **in its own later slice**.
+- **Advance tax** (6). Only when the tax engine says an instalment is due; a later slice.
+- **Scheme maturities** (7). PPF now, if its opening date and term give one; the others as they gain a date, in a later slice.
+- **Premium and renewal** (8). **One event, the premium**, saying *Renews* where it is the renewal.
+- **Lead times** (9). Left as they are until push reminders exist.
+- **Amounts on a day** (10). Each is shown **on its own row, with no day total**. Never added across currencies (CAL-I5).

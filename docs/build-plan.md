@@ -743,9 +743,9 @@ Its inputs are now named: deposit and bond maturities (built), policy renewals
 not an input until step 6 has one**: the `scheme` column alone carries no date. It
 lands after 2b and 6, and not before either, or it is built twice.
 
-**Designed (29 November 2026), not built:** `docs/design/calendar.md` (CAL-I1 to CAL-I6). A view with no table: `calendarEvents`, a pure function over the dated records, and an agenda
+**Designed and decided (29 November 2026), built in the slices of its section 10:** `docs/design/calendar.md` (CAL-I1 to CAL-I6). A view with no table: `calendarEvents`, a pure function over the dated records, and an agenda
 screen. The inputs that exist today are a deposit or bond maturity, a bond's coupon, a policy's renewal, a recurring rule and an income rule; a card's due, a loan's due day, advance tax and
-scheme maturities join as their dates are recorded. Ten questions are the owner's (its section 9). Order: the document, the boards, the domain tests first, the screen.
+scheme maturities join as their dates are recorded. Its ten questions were answered by the owner the same day. Order: the document, the boards, the domain tests first, the screen. **Slice 1, the domain (29 November 2026):** `src/domain/calendar.ts`, `calendarEvents({ today, from, to, sources, viewer })`, tests first in `calendar.test.ts` with CAL-I1 to CAL-I6 asserted. Inputs today: a deposit or bond maturity, a bond's coupons, a policy's premium and renewal as one event, recurring expense rules and income rules (a SIP is a rule). Overdue is a renewal date, a rule's next day or a deposit's maturity that has passed with its source not moved on, shown whatever the window starts at; a derived past occurrence is not shown. `defaultWindow` is this month and two more, with three more for *Show more*. Not built: the screen, the Overview's *Coming up*, and the later inputs (a card's due, a loan's due day, advance tax, the other schemes).
 **9. FIRE with the live projection.**
 
 _Partly pulled forward (the FIRE read-out, `docs/design/conformance.md` Departures):_ a corpus
