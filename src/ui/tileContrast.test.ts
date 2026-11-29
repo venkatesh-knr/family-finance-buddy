@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_CLASSES, FOREIGN_MARKER, UNWIRED_TILES, classColour } from './assetClass.ts';
+import { ASSET_CLASSES, EXPECTED_TILE, FOREIGN_MARKER, PAYMENT_TILE, UNWIRED_TILES, classColour } from './assetClass.ts';
 import { mix, ratio, resolve, ruleFor } from './contrastKit.ts';
 
 /**
@@ -24,6 +24,8 @@ const tiles: [string, string][] = [
   ...ASSET_CLASSES.map((c): [string, string] => [c.kind, classColour(c)]),
   ...Object.entries(UNWIRED_TILES).map(([k, t]): [string, string] => [k, t.colour]),
   ['foreign', FOREIGN_MARKER.colour],
+  ['payment', PAYMENT_TILE.colour],
+  ['expected', EXPECTED_TILE.colour],
 ];
 
 describe.each(['light', 'dark'] as const)('a tile in the %s theme', (theme) => {

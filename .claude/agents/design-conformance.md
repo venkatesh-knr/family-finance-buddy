@@ -49,7 +49,7 @@ When two documents disagree, this is the order. Say which one you applied.
    `docs/build-plan.md` and `conformance.md` for which are built; **it amends `ledger-income.md` and `spending-capture.md` as its section 11
    lists**, so on what it amends this document applies; a household with no card on its statement date must see no change, CY-I1),
    `docs/design/calendar.md` (what falls due and when: a view with no table of its own, derived from the dated records, an agenda and not a month
-   grid; **a design for the owner's answers in its section 9 and not built**, so a finding that the app does not yet match it is not a finding),
+   grid; **decided by the owner on 29 November 2026, every question in its section 9 answered, and built in the slices of its section 10**, so read `docs/build-plan.md` and `conformance.md` for which are built),
    `docs/design/gold.md` (the gold kind and the jeweller's gold savings scheme; not built),
    `docs/design/detail-level.md` (the per-viewer detail preference) and
    `docs/design/holdings.md` (how Holdings lists, groups, filters and opens a

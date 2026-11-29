@@ -21,6 +21,7 @@ const SCREEN_NAMES: readonly AppScreen[] = [
   'insurance',
   'property',
   'reports',
+  'calendar',
   'more',
   'holding',
   'profile',

@@ -230,3 +230,16 @@ Drawn on the broker import boards (28 November 2026), and already built as `.not
 - **Size:** the mark is as tall as its line's text: `font-size: 0.6875em`, `height` and `min-width: 1.45em` of that, pill radius, weight 700.
 - **Never colour alone:** the filled and ringed shapes differ, and the word differs. A row says *Refused.* or *Check:* in bold before its sentence.
 - **Not the caveat marker:** the `!` is never drawn in a plain circle the size of the caveat marker without its word, because at 14px the two shapes are close (§3).
+
+## 9. The Calendar's event tiles
+
+Drawn on the Calendar boards (29 November 2026; `docs/design/calendar.md`). An event wears the tile of the record it came from where there is one: a deposit's maturity the deposit's (cyan, the passbook), a bond's maturity and its coupon the bond's (gold, the certificate), a policy's premium and renewal the umbrella (violet). Two events have no asset to borrow from, and each has a tile of its own.
+
+| Event | Tile | Glyph |
+|---|---|---|
+| Payment due (a recurring expense, a SIP typed as one) | the neutral grey, as `other` | an arrow leaving: up and to the right (`arrowOut`) |
+| Money expected (a salary, rent received) | the neutral grey | an arrow arriving: down and to the left (`arrowIn`) |
+
+Neither is an asset class (no ramp slot, not a kind, not in a picker or a legend), and neither is coral: coral is liabilities' alone (§4, IC-R5), and a payment due is not a liability. A person is not meant to tell the two by the arrow alone: the row says *Payment due* or *Money expected* in words as well (§5 of `tokens.md`, no meaning by colour alone). They are read by `AssetTile` for the kinds `payment` and `expected` and by nothing else, in `PAYMENT_TILE` and `EXPECTED_TILE`.
+
+**IC-R13 — The Calendar's two event tiles are the neutral grey, each with an arrow of its own, drawn and measured as every tile is.** Neither is a class, neither is coral, and both are held to IC-R1 and IC-R2 in both themes. (§9)

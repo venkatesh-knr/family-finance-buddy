@@ -33,6 +33,7 @@ const SCREENS = [
   'tax',
   'fire',
   'insurance',
+  'calendar',
   'reports',
   'more',
   'profile',

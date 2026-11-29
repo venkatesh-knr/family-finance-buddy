@@ -42,6 +42,14 @@ const GLYPHS: Partial<Record<AppScreen, ReactNode>> = {
     </>
   ),
   // The tile's own house, so the two are one drawing (icons.md section 4).
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M3.5 10h17" />
+      <path d="M8 3v4" />
+      <path d="M16 3v4" />
+    </>
+  ),
   property: (
     <>
       {GLYPH_PATHS.house.map((d) => (
@@ -81,6 +89,7 @@ const TITLES: Partial<Record<AppScreen, string>> = {
   accounts: 'Accounts',
   tax: 'Tax',
   insurance: 'Insurance',
+  calendar: 'Calendar',
   property: 'Property',
   reports: 'Reports',
   profile: 'Profile',
@@ -92,6 +101,7 @@ const PURPOSE: Partial<Record<AppScreen, string>> = {
   accounts: 'Where your money is kept: banks and cards, and the balances that close a month.',
   tax: 'What the year’s gains and income come to, on the rules that applied.',
   insurance: 'Policies, what they cover and when they renew.',
+  calendar: 'What falls due, and when: renewals, maturities, coupons and payments.',
   property: 'What each cost, what it is thought to be worth, and how old that is.',
   reports: 'Download a report, or bring a filled template back.',
   settings: 'Theme, how amounts show, members',

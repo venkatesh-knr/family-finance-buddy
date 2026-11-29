@@ -14,7 +14,7 @@
  */
 
 import type { CSSProperties } from 'react';
-import { GLYPHS, GLYPH_STROKE, PROPERTY_TILE, PROTECTION_TILE, assetClass, classColour } from './assetClass.ts';
+import { EXPECTED_TILE, GLYPHS, GLYPH_STROKE, PAYMENT_TILE, PROPERTY_TILE, PROTECTION_TILE, assetClass, classColour } from './assetClass.ts';
 
 export function AssetTile({ kind, compact = false, muted = false }: { kind: string; compact?: boolean; muted?: boolean }) {
   const spec = assetClass(kind);
@@ -24,7 +24,11 @@ export function AssetTile({ kind, compact = false, muted = false }: { kind: stri
       ? PROTECTION_TILE
       : kind === 'property'
         ? PROPERTY_TILE
-        : { glyph: spec.glyph, colour: classColour(spec) };
+        : kind === 'payment'
+          ? PAYMENT_TILE
+          : kind === 'expected'
+            ? EXPECTED_TILE
+            : { glyph: spec.glyph, colour: classColour(spec) };
   return (
     <span
       className={compact ? 'asset-tile asset-tile-compact' : 'asset-tile'}

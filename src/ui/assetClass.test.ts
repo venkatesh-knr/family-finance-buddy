@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { INSTRUMENT_KINDS } from '../repo/types.ts';
 import {
   ASSET_CLASSES,
+  EXPECTED_TILE,
   FOREIGN_MARKER,
   GLYPHS,
   GLYPH_STROKE,
+  PAYMENT_TILE,
   UNWIRED_TILES,
   assetClass,
   classColour,
@@ -252,6 +254,25 @@ describe('labels and colours stay one map', () => {
       expect(INSTRUMENT_KIND_LABEL[c.kind]).toBe(c.label);
       expect(kindLabel(c.kind)).toBe(c.label);
       expect(INSTRUMENT_KIND_COLOUR[c.kind]).toBe(classColour(c));
+    }
+  });
+});
+
+describe("the Calendar's event tiles", () => {
+  it('IC-R13 — are the neutral grey, each with an arrow of its own, and not coral', () => {
+    expect(PAYMENT_TILE).toEqual({ glyph: 'arrowOut', colour: 'var(--muted)' });
+    expect(EXPECTED_TILE).toEqual({ glyph: 'arrowIn', colour: 'var(--muted)' });
+    for (const tile of [PAYMENT_TILE, EXPECTED_TILE]) {
+      expect(GLYPHS[tile.glyph].length).toBeGreaterThan(0);
+      expect(tile.colour).not.toBe(UNWIRED_TILES.liabilities.colour);
+    }
+    expect(PAYMENT_TILE.glyph).not.toBe(EXPECTED_TILE.glyph);
+  });
+
+  it('are not asset classes: neither is a kind, and both resolve as other when asked for as a class', () => {
+    for (const kind of ['payment', 'expected']) {
+      expect(INSTRUMENT_KINDS as readonly string[]).not.toContain(kind);
+      expect(assetClass(kind)).toBe(assetClass('other'));
     }
   });
 });

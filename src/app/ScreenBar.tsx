@@ -18,6 +18,7 @@ export function ScreenBar({
   onTogglePrivacy,
   showPrivacy,
   householdKind,
+  subtitle,
 }: {
   title: string;
   backLabel: string;
@@ -30,6 +31,8 @@ export function ScreenBar({
    */
   showPrivacy: boolean;
   householdKind: HouseholdKind | null;
+  /** One line under the title, where the screen's artboard draws one (the Calendar). */
+  subtitle?: string | undefined;
 }) {
   return (
     <header className="screen-bar hide-wide inset-safe-top inset-safe-x">
@@ -49,7 +52,14 @@ export function ScreenBar({
         </svg>
         <span>{backLabel}</span>
       </button>
-      <h1 className="app-title min-w-0 truncate">{title}</h1>
+      {subtitle === undefined ? (
+        <h1 className="app-title min-w-0 truncate">{title}</h1>
+      ) : (
+        <span className="screen-bar-titles">
+          <h1 className="app-title min-w-0 truncate">{title}</h1>
+          <span className="screen-bar-sub">{subtitle}</span>
+        </span>
+      )}
       <span className="screen-bar-end">
         {householdKind !== null && <DemoBadge kind={householdKind} />}
         {showPrivacy && (

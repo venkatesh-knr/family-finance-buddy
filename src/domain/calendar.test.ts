@@ -194,6 +194,24 @@ describe('overdue: a day has passed and its source has not moved on', () => {
   });
 });
 
+describe('a policy’s premiums before its renewal date', () => {
+  it('shows each monthly premium between today and a renewal that is months away, and Renews only on the renewal', () => {
+    const events = read({ policies: [policy({ cadence: 'monthly', renewalOn: day('2027-03-19'), premium: inr(150_000) })] }, '2026-11-29', '2026-11-29', '2027-03-31');
+    expect(events.map((event) => [event.day, event.renews])).toEqual([
+      ['2026-12-19', false],
+      ['2027-01-19', false],
+      ['2027-02-19', false],
+      ['2027-03-19', true],
+    ]);
+  });
+
+  it('shows the quarterly premiums before a yearly renewal, and none of them overdue', () => {
+    const events = read({ policies: [policy({ cadence: 'quarterly', renewalOn: day('2027-09-10') })] }, '2026-11-29', '2026-11-29', '2027-09-30');
+    expect(events.map((event) => event.day)).toEqual(['2026-12-10', '2027-03-10', '2027-06-10', '2027-09-10']);
+    expect(events.some((event) => event.overdue)).toBe(false);
+  });
+});
+
 describe('CAL-I1 — every event is derived from a record, and none is stored', () => {
   it('reading twice with one record changed differs by exactly that record’s events', () => {
     const base: Partial<CalendarSources> = { expenseRules: [rule()], policies: [policy()] };
