@@ -4,7 +4,7 @@ import { hashFor } from '../../app/route.ts';
 import { calendarEvents, defaultWindow, type CalendarEvent } from '../../domain/calendar.ts';
 import { addDays, formatShortDate } from '../../lib/dates.ts';
 import { Problem } from '../../ui/primitives.tsx';
-import { agenda, filterLine, KIND_FILTERS, monthsText, nothingDue, weekdayName, type KindFilter } from './calendarView.ts';
+import { agenda, filterLine, inScope, KIND_FILTERS, monthsText, nothingDue, weekdayName, type KindFilter } from './calendarView.ts';
 import { EventRow } from './EventRow.tsx';
 import { ALL_SOURCES, useCalendar } from './useCalendar.ts';
 
@@ -49,11 +49,7 @@ export function CalendarScreen({ privacy, householdId }: { privacy: boolean; hou
     });
   }, [data.loading, data.viewerMemberId, data.sources, today]);
 
-  // A source with no member (a floater policy) is the household's, and stays in a personal view as a household debt does.
-  const all = useMemo(
-    () => (mineOnly ? everything.filter((event) => event.memberId === null || event.memberId === data.viewerMemberId) : everything),
-    [everything, mineOnly, data.viewerMemberId],
-  );
+  const all = useMemo(() => inScope(everything, mineOnly, data.viewerMemberId), [everything, mineOnly, data.viewerMemberId]);
 
   const inWindow = useMemo(() => all.filter((event) => event.overdue || event.day <= span.to), [all, span.to]);
   const shown = useMemo(() => (filter === 'all' ? inWindow : inWindow.filter((event) => event.kind === filter)), [inWindow, filter]);

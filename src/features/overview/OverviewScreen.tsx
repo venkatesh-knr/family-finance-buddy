@@ -45,6 +45,7 @@ import {
 } from '../holdings/fixedIncomeRows.ts';
 import { assetHistory, movementSince } from '../../domain/history.ts';
 import { AllocationDonut } from './AllocationDonut.tsx';
+import { ComingUp } from '../calendar/ComingUp.tsx';
 import { useOverviewData } from './useOverviewData.ts';
 import { coverPhrase } from '../../domain/earmark.ts';
 import { coverCaveat } from '../../domain/spend-source.ts';
@@ -1070,7 +1071,12 @@ export function OverviewScreen({
 
       </div>
 
-      <div className="lg:col-span-2 lg:col-start-1 lg:row-start-4">
+      {/* The next five things that fall due, above what needs attention (calendar.md section 9, question 1). Draws nothing for a household with no dated record. */}
+      <div className="empty:hidden lg:col-span-2 lg:col-start-1 lg:row-start-4">
+        <ComingUp privacy={privacy} householdId={householdId} />
+      </div>
+
+      <div className="lg:col-span-2 lg:col-start-1 lg:row-start-5">
         <Card
           title="Needs attention"
           aside={

@@ -4666,4 +4666,38 @@
     color: var(--bar-ink-2);
     font-size: 0.78125rem;
   }
+  /* Coming up on the Overview: the Calendar's rows in a soft panel, with a title and See all (the OverviewComingUp board). */
+  .coming-up {
+    padding-block: 0.75rem 0.375rem;
+  }
+
+  .coming-head {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .coming-title {
+    font-family: var(--font-ui);
+    font-size: 0.90625rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .coming-all {
+    align-items: center;
+    color: var(--brass);
+    display: inline-flex;
+    font-size: 0.84375rem;
+    font-weight: 600;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    text-decoration: none;
+  }
+
+  .coming-all:focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
 }

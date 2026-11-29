@@ -182,6 +182,56 @@ test('privacy mode removes every amount from the page, and shows none a person c
   await page.getByRole('button', { name: 'Amounts hidden. Show them.' }).locator('visible=true').first().click();
 });
 
+/** The Overview's Coming up (docs/design/calendar.md section 9, question 1). */
+async function openOverview(page: Page) {
+  await page.goto('/#/overview');
+  await expect(page.getByText(/^(Loading|Reading)…$/)).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible({ timeout: 20_000 });
+}
+
+test('the Overview has Coming up above Needs attention: at most five rows, overdue first, the same rows as the agenda', async ({ page }) => {
+  await openOverview(page);
+  const panel = page.getByRole('region', { name: 'Coming up' });
+  const rows = panel.getByRole('link').filter({ has: page.locator('.cal-text') });
+  expect(await rows.count()).toBeGreaterThan(0);
+  expect(await rows.count()).toBeLessThanOrEqual(5);
+  // Overdue first: a renewal that has passed is the first row (the other project's policy may be before this one's), with Check: and how long ago.
+  // Every row that says Check: comes before every row that does not, and this one's policy says how long ago.
+  const texts = await rows.allTextContents();
+  const firstOnTime = texts.findIndex((text) => !text.includes('Check:'));
+  if (firstOnTime !== -1) expect(texts.slice(firstOnTime).some((text) => text.includes('Check:')), 'an overdue row after one that is not').toBe(false);
+  await expect(rows.filter({ hasText: OVERDUE })).toHaveCount(1);
+  await expect(rows.filter({ hasText: OVERDUE })).toContainText(/Check: 3 days ago/);
+  // Above Needs attention on the page.
+  const order = await page.evaluate(() => {
+    const coming = document.querySelector('section[aria-label="Coming up"]');
+    const needs = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Needs attention');
+    return coming !== null && needs !== undefined && Boolean(coming.compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(order, 'Coming up comes before Needs attention').toBe(true);
+});
+
+test('See all opens the Calendar, and a row opens its record', async ({ page }) => {
+  await openOverview(page);
+  await page.getByRole('region', { name: 'Coming up' }).getByRole('link', { name: /^See all/ }).click();
+  await expect(page).toHaveURL((url) => /calendar/.test(url.hash));
+  await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 20_000 });
+  await openOverview(page);
+  await page.getByRole('region', { name: 'Coming up' }).getByRole('link').filter({ hasText: OVERDUE }).click();
+  await expect(page).toHaveURL((url) => /insurance/.test(url.hash));
+});
+
+test('privacy mode removes the amounts from Coming up as it does from the agenda', async ({ page }) => {
+  await openOverview(page);
+  await page.getByRole('button', { name: 'Amounts shown. Hide them.' }).locator('visible=true').first().click();
+  const panel = page.getByRole('region', { name: 'Coming up' });
+  const amounts = await panel.locator('.cal-amount').allTextContents();
+  expect(amounts.length).toBeGreaterThan(0);
+  for (const amount of amounts) expect(amount).toMatch(/^[₹$]•{5}$/);
+  await expect(panel).not.toContainText(/[₹$]\s?\d/);
+  await page.getByRole('button', { name: 'Amounts hidden. Show them.' }).locator('visible=true').first().click();
+});
+
 test.describe('at 375px and 200% text', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
