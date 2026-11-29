@@ -30,6 +30,7 @@ export type AppScreen =
   | 'insurance'
   | 'property'
   | 'reports'
+  | 'calendar'
   | 'more'
   | 'holding'
   | 'profile'
@@ -60,7 +61,7 @@ export function moreFor(role: HouseholdRole | null): readonly AppScreen[] {
   switch (role) {
     case 'owner':
     case 'partner':
-      return ['accounts', 'tax', 'reports', 'insurance', 'property'];
+      return ['accounts', 'tax', 'reports', 'insurance', 'calendar', 'property'];
     case 'contributor':
     case 'viewer':
     case null:

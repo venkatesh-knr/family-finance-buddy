@@ -31,7 +31,9 @@ export type Glyph =
   | 'shield'
   | 'umbrella'
   | 'minus'
-  | 'globe';
+  | 'globe'
+  | 'arrowOut'
+  | 'arrowIn';
 
 /**
  * The stroke every glyph is drawn at, in the units of its 24-wide box. A glyph is 20px on a 24-unit
@@ -87,6 +89,10 @@ export const GLYPHS: Record<Glyph, readonly string[]> = {
     'M12 3.5a15 15 0 0 0 0 17',
     'M12 3.5a15 15 0 0 1 0 17',
   ],
+  // The Calendar's two plain events (docs/design/icons.md section 9): money going out, and money coming in. An arrow up and to the right leaves, an
+  // arrow down and to the left arrives. Neither is an asset class.
+  arrowOut: ['M7 17 17 7', 'M8 7h9v9'],
+  arrowIn: ['M17 7 7 17', 'M16 17H7V8'],
 };
 
 export interface AssetClassSpec {
@@ -180,6 +186,15 @@ export const PROTECTION_TILE: { readonly glyph: Glyph; readonly colour: string }
  * `other`.
  */
 export const PROPERTY_TILE: { readonly glyph: Glyph; readonly colour: string } = UNWIRED_TILES.property;
+
+/**
+ * The tiles of the Calendar's two plain events, read by `AssetTile` for the kinds `payment` and `expected` and by nothing else
+ * (docs/design/icons.md section 9). Neither is an asset class, neither takes a slot of the ramp, and both are the neutral grey: a payment
+ * due and money expected are not a hue, and coral stays the one signal of a liability (section 4). The arrow says which way the money
+ * goes, and the word on the row says it again.
+ */
+export const PAYMENT_TILE: { readonly glyph: Glyph; readonly colour: string } = { glyph: 'arrowOut', colour: 'var(--muted)' };
+export const EXPECTED_TILE: { readonly glyph: Glyph; readonly colour: string } = { glyph: 'arrowIn', colour: 'var(--muted)' };
 
 /**
  * Foreign: a MARKER, and not a class (docs/design/icons.md §4).

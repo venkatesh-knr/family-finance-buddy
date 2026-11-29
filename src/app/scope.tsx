@@ -37,11 +37,11 @@ export function whose(scope: Scope): string {
 }
 
 /** The switch: Mine first and pressed by default, then Household. Not drawn for a household of one member, where the two are one figure. */
-export function ScopeSwitch({ members }: { members: number }) {
+export function ScopeSwitch({ members, label = 'Whose figures' }: { members: number; label?: string }) {
   const { scope, setScope } = useScope();
   if (members <= 1) return null;
   return (
-    <span className="segmented" role="group" aria-label="Whose figures">
+    <span className="segmented" role="group" aria-label={label}>
       {(['mine', 'household'] as const).map((option) => (
         <button
           key={option}

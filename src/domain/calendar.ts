@@ -90,6 +90,8 @@ const MONTHS: Record<Cadence, number> = { monthly: 1, quarterly: 3, half_yearly:
 const KIND_ORDER: Record<EventKind, number> = { coupon: 0, matures: 1, policy: 2, payment: 3, expected: 4 };
 /** A guard against a window of centuries: no source steps more often than monthly, so this is far beyond any real window. */
 const MAX_STEPS = 1200;
+/** How far back from a renewal date a premium is looked for: ten years of monthly ones, which keeps every date a four-digit year. */
+const BACK_STEPS = 120;
 
 /**
  * The events in a window, soonest first. `from` and `to` are IST days, both included; overdue events are included whatever `from` is. `viewer` is who is looking: the repository already
@@ -149,7 +151,8 @@ export function calendarEvents(input: {
     if (!visible(source) || source.isLapsed || source.renewalOn === null) continue;
     const step = MONTHS[source.cadence];
     const origin = { source: { kind: 'policy' as const, id: source.id }, memberId: source.memberId, title: source.title, amount: source.premium };
-    for (let k = 0; k <= MAX_STEPS; k += 1) {
+    // The premiums by the cadence either side of the renewal date: a monthly policy that renews in March has a premium each month before it.
+    for (let k = -BACK_STEPS; k <= MAX_STEPS; k += 1) {
       const on = addMonths(source.renewalOn, k * step);
       if (on > to || (source.premiumsEndOn !== null && on > source.premiumsEndOn)) break;
       const renews = (k * step) % 12 === 0;

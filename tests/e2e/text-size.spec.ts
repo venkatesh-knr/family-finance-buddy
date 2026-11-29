@@ -21,7 +21,7 @@ import { goTo } from './holdings.ts';
  */
 
 // 'accounts' is behind More, an address of its own (ledger-income.md section 1a).
-const SCREENS = ['overview', 'money', 'accounts', 'holdings', 'holding', 'tax', 'fire', 'insurance', 'more', 'profile', 'settings'] as const;
+const SCREENS = ['overview', 'money', 'accounts', 'holdings', 'holding', 'tax', 'fire', 'insurance', 'calendar', 'more', 'profile', 'settings'] as const;
 
 async function ready(page: Page, screen: string) {
   await goTo(page, screen);

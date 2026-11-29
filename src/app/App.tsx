@@ -21,6 +21,7 @@ import { FireScreen } from '../features/plan/PlanScreen.tsx';
 import { TaxScreen } from '../features/tax/TaxScreen.tsx';
 import { InsuranceScreen } from '../features/insurance/InsuranceScreen.tsx';
 import { PropertyScreen } from '../features/property/PropertyScreen.tsx';
+import { CalendarScreen } from '../features/calendar/CalendarScreen.tsx';
 import { ReportsScreen } from '../features/reports/ReportsScreen.tsx';
 import { MoreScreen } from './MoreScreen.tsx';
 import { ProfileScreen } from '../features/profile/ProfileScreen.tsx';
@@ -226,7 +227,7 @@ function SignedIn({
   const subTitle = brokerImport
     ? "Import a broker's file"
     : SCREENS.some(([id]) => id === 'more')
-      ? ({ accounts: 'Accounts', tax: 'Tax', insurance: 'Insurance', property: 'Property', reports: 'Reports', profile: 'Profile', settings: 'Settings' } as Partial<
+      ? ({ accounts: 'Accounts', tax: 'Tax', insurance: 'Insurance', calendar: 'Calendar', property: 'Property', reports: 'Reports', profile: 'Profile', settings: 'Settings' } as Partial<
           Record<Screen, string>
         >)[screen] ?? null
       : null;
@@ -259,7 +260,8 @@ function SignedIn({
           onTogglePrivacy={() => {
             setPrivacy((on) => !on);
           }}
-          showPrivacy={screen === 'accounts' || screen === 'tax' || screen === 'insurance' || screen === 'property' || screen === 'profile' || screen === 'reports'}
+          showPrivacy={screen === 'accounts' || screen === 'tax' || screen === 'insurance' || screen === 'calendar' || screen === 'property' || screen === 'profile' || screen === 'reports'}
+          subtitle={screen === 'calendar' ? 'What falls due, soonest first' : undefined}
           householdKind={current?.household.kind ?? null}
         />
       )}
@@ -431,6 +433,7 @@ function SignedIn({
         )}
         {screen === 'tax' && <TaxScreen privacy={privacy} householdId={householdId} />}
         {screen === 'insurance' && <InsuranceScreen privacy={privacy} householdId={householdId} />}
+        {screen === 'calendar' && <CalendarScreen privacy={privacy} householdId={householdId} />}
         {screen === 'property' && <PropertyScreen privacy={privacy} householdId={householdId} />}
         {screen === 'reports' && <ReportsScreen key={householdId ?? 'none'} householdId={householdId} isDemo={current?.household.kind === 'demo'} privacy={privacy} role={role} />}
         {screen === 'more' && (
