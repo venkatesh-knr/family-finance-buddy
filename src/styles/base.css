@@ -1510,10 +1510,18 @@
     flex: 1 1 0;
     flex-direction: column;
     font-family: var(--font-ui);
-    font-size: 0.6875rem;
+    /*
+     * Follows the reader's text size until the label would no longer fit its fifth of the bar, and no further, as a phone's own tab bar
+     * does: five places share the width of the screen, so a label twice the size runs into its neighbour and pushes the rest off it.
+     * 3.2vw puts the widest label ("Overview", bold) inside its share down to a 320px phone; at the default size the rem is the smaller
+     * and nothing changes. The glyph is in em and the button has no fixed height, so the bar itself still grows with the text.
+     */
+    font-size: min(0.6875rem, 3.2vw);
     gap: 2px;
     /* A thumb target, and the minimum anybody should have to aim at. */
     min-height: 44px;
+    /* Equal fifths: without this a button grows to fit its label and takes room from the others. */
+    min-width: 0;
     padding: 4px 2px;
   }
 
@@ -1523,7 +1531,8 @@
   }
 
   .bottom-nav-glyph {
-    font-size: 1.05rem;
+    /* Capped like the label, for the same reason: the pill behind the current place is this wide plus its padding and must stay inside its fifth. */
+    font-size: min(1.05rem, 6vw);
     line-height: 1;
   }
 
