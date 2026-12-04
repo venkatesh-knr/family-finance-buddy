@@ -86,5 +86,5 @@ export function calendarSources(records: CalendarRecords): CalendarSources {
     return [{ id: card.id, title: cardTitle(card), memberId: card.memberId, visibility: 'household', isArchived: card.isArchived, statementOn: due.statementOn, dueOn: due.dueOn, amount: due.amount }];
   });
 
-  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues };
+  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues, loans: [] };
 }

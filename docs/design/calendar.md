@@ -23,7 +23,7 @@ It is **not** a to-do list. An event has no *done* state of its own. It is over 
 | A **recurring expense** (rent, a subscription, an EMI typed as a rule) | `RecurringRule.nextDue` | yes | the rule's own `reminderDays` |
 | **Money expected** (a salary, rent received) | `IncomeRule.nextDue` | yes | the rule's own `reminderDays` |
 | A **card's payment due** | the due a card statement states (`card_payment_due`, slice 4) | yes, from the latest statement | a week after its date, then dropped (the maintainer, 4 December 2026) |
-| A **loan's instalment** | needs a due day: `Liability` has an instalment and a cadence and **no day** | no | none |
+| A **loan's instalment** | `liability.due_day`, optional (slice 5: the column and the domain are built; the repository and the loan's form wait for the migration to be applied) | a monthly loan with a day, from today on | none: a past instalment is not shown, since nothing records one as paid |
 | An **advance-tax instalment** | 15 June, 15 September, 15 December, 15 March, as rules | no (the tax engine's *Still ahead*) | none |
 | A **scheme's maturity** (PPF's fifteenth year, an NSC's term) | the scheme's start and its term | PPF has an opening date; the others do not | none |
 | An **RSU vest** | the vesting schedule | no (the Global screen is not built) | none |
@@ -126,3 +126,9 @@ Built as two parts, because the first needs a migration that only the maintainer
 3. **The domain**, tests first: `calendarEvents` over the inputs marked *yes*, with the six invariants asserted.
 4. **The screen**, from the boards: the agenda, the filters, the empty state, and the Overview's *Coming up* if chosen.
 5. **Each later input**, one slice each as its step lands: a card's due, a loan's due day, advance tax, scheme maturities.
+
+### Slice 5, a loan's due day (4 December 2026)
+
+**5a, for review (migration not applied):** `20261205120000_liability_due_day.sql` adds `liability.due_day` (smallint, 1 to 31, optional) with `supabase/tests/liability_due_day.test.sql` (the shape; and that the column follows the loan's own policies: an owner sets it, a viewer and another household's owner cannot). No new table, policy or grant. `calendarEvents` takes a *loan* source (`LoanSource`), tests first: a *Payment due* event on its day of each month from today on, in a short month on the last day (a 31 is 30 November, 28 February and 29 in a leap year), the instalment in the loan's own currency (none where the loan has none, and it is still an event), and nothing for a loan with no day or a day outside 1 to 31 (CAL-I3), a closed loan (CAL-I6) or another member's personal loan (CAL-I4). **A loan has events only if it is monthly:** a quarterly, half-yearly or yearly loan would also need the month its day falls in, which is not recorded and is not guessed (CAL-I3). A loan has no record of an instalment being paid, so a day that has passed is not overdue and a past one is not shown. The row opens the Plan (Loans). `calendarSources` passes no loans yet. **5b, after the maintainer applies the migration:** the repository reads and writes the day, the loan's form has the field, and `useCalendar` reads the loans.
+
+**Questions for the owner, parked (all `proposed`):** whether a non-monthly loan should get a month beside its day (so its instalments have events), whether a loan whose instalment this month is already paid should be left off (it needs a link from a payment to its instalment, which does not exist), and whether `due_day` should travel in a backup (it is left out of the Liabilities sheet for now).

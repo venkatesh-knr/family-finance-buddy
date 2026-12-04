@@ -37,7 +37,7 @@ export interface CalendarData {
 /** Every kind of record the calendar reads, in words. */
 export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments'];
 
-const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [] };
+const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [] };
 
 export function useCalendar(householdId: string | null): CalendarData {
   const [today] = useState(() => istCalendarDate(new Date()));

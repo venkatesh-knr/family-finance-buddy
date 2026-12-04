@@ -22,7 +22,7 @@ export type EventKind = 'matures' | 'coupon' | 'policy' | 'payment' | 'expected'
 
 /** What the calendar opens when an event is pressed. */
 export interface EventSource {
-  readonly kind: 'holding' | 'policy' | 'recurring_rule' | 'income_rule' | 'card';
+  readonly kind: 'holding' | 'policy' | 'recurring_rule' | 'income_rule' | 'card' | 'loan';
   readonly id: string;
 }
 
@@ -91,12 +91,26 @@ export interface CardDueSource extends Owned {
   readonly amount: Money;
 }
 
+/**
+ * A loan's instalment (`liability.due_day`). Only a monthly loan has events: a quarterly, half-yearly or yearly one would need the month its day falls in, which is not recorded and is not guessed
+ * (CAL-I3). A loan has no record of an instalment being paid, so a day that has passed is not overdue and a past one is not shown.
+ */
+export interface LoanSource extends Owned {
+  /** The instalment, in the loan's own currency; null where the loan has none recorded. */
+  readonly amount: Money | null;
+  readonly cadence: Cadence;
+  /** The day of the month the instalment leaves, 1 to 31; in a month with fewer days it is the last day. Null where nobody has said. */
+  readonly dueDay: number | null;
+  readonly isClosed: boolean;
+}
+
 export interface CalendarSources {
   readonly fixedIncome: readonly FixedIncomeSource[];
   readonly policies: readonly PolicySource[];
   readonly expenseRules: readonly RuleSource[];
   readonly incomeRules: readonly RuleSource[];
   readonly cardDues: readonly CardDueSource[];
+  readonly loans: readonly LoanSource[];
 }
 
 const MONTHS: Record<Cadence, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
@@ -195,6 +209,23 @@ export function calendarEvents(input: {
     if (!visible(source) || source.isArchived) continue;
     if (!cardDueShown(source, null, today) || (source.dueOn >= today && !inWindow(source.dueOn))) continue;
     push({ source: { kind: 'card', id: source.id }, memberId: source.memberId, title: source.title, amount: source.amount, kind: 'payment', day: source.dueOn });
+  }
+
+  // A loan's instalment: its day of each month, from today's month on, and none that has already gone by.
+  for (const source of sources.loans) {
+    if (!visible(source) || source.isClosed || source.cadence !== 'monthly') continue;
+    const dueDay = source.dueDay;
+    if (dueDay === null || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) continue;
+    const firstOfThisMonth = `${today.slice(0, 7)}-01` as IsoDate;
+    for (let k = 0; k <= MAX_STEPS; k += 1) {
+      const first = addMonths(firstOfThisMonth, k);
+      if (first > to) break;
+      const last = Number(addDays(addMonths(first, 1), -1).slice(8, 10));
+      const on = `${first.slice(0, 8)}${String(Math.min(dueDay, last)).padStart(2, '0')}` as IsoDate;
+      if (on >= today && inWindow(on)) {
+        push({ source: { kind: 'loan', id: source.id }, memberId: source.memberId, title: source.title, amount: source.amount, kind: 'payment', day: on });
+      }
+    }
   }
 
   const rules = (list: readonly RuleSource[], kind: 'payment' | 'expected', sourceKind: 'recurring_rule' | 'income_rule'): void => {
