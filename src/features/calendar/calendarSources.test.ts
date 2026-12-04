@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarEvents } from '../../domain/calendar.ts';
 import { money } from '../../lib/money.ts';
-import type { DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
+import type { Account, CardPaymentDue, DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources, type CalendarRecords } from './calendarSources.ts';
 
@@ -79,6 +79,8 @@ const records = (over: Partial<CalendarRecords> = {}): CalendarRecords => ({
   policies: [],
   expenseRules: [],
   incomeRules: [] as IncomeRule[],
+  accounts: [],
+  cardDues: [],
   ...over,
 });
 
@@ -129,5 +131,48 @@ describe('the calendar’s sources, from what the repository returns', () => {
   it('CAL-I4 — leaves out a rule that is another member’s and private', () => {
     expect(events(records({ expenseRules: [rule({ memberId: 'm2', visibility: 'personal' })] }), 'm1')).toEqual([]);
     expect(events(records({ expenseRules: [rule({ memberId: 'm2', visibility: 'personal' })] }), 'm2').length).toBeGreaterThan(0);
+  });
+});
+
+describe('a card’s payment due, from the statements the repository returns', () => {
+  const card = (over: Partial<Account> = {}): Account =>
+    ({ id: 'c1', memberId: 'm1', name: 'HDFC Regalia', last4: '1188', type: 'card', currency: 'INR', isArchived: false, ...over }) as Account;
+  const due = (over: Partial<CardPaymentDue> = {}): CardPaymentDue => ({
+    id: 'd1',
+    householdId: 'hh',
+    accountId: 'c1',
+    statementOn: '2026-11-17',
+    dueOn: '2026-12-05',
+    amount: money(2_864_000n, 'INR'),
+    ...over,
+  });
+
+  it('names the card with its last four, once, and gives it the card’s member', () => {
+    const list = events(records({ accounts: [card()], cardDues: [due()] }));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ day: '2026-12-05', kind: 'payment', title: 'HDFC Regalia ••1188', memberId: 'm1', source: { kind: 'card', id: 'c1' } });
+    expect(events(records({ accounts: [card({ name: 'HDFC Bank ••1188' })], cardDues: [due()] }))[0]?.title).toBe('HDFC Bank ••1188');
+    expect(events(records({ accounts: [card({ last4: null })], cardDues: [due()] }))[0]?.title).toBe('HDFC Regalia');
+  });
+
+  it('CAL-I4 — has no event for a due whose card the viewer cannot read, which is not guessed at', () => {
+    expect(events(records({ accounts: [], cardDues: [due()] }))).toEqual([]);
+  });
+
+  it('CAL-I6 — has none for an archived card', () => {
+    expect(events(records({ accounts: [card({ isArchived: true })], cardDues: [due()] }))).toEqual([]);
+  });
+
+  it('is the latest statement’s due, each card by its own', () => {
+    const list = events(
+      records({
+        accounts: [card(), card({ id: 'c2', name: 'Axis Magnus', last4: '4321' })],
+        cardDues: [due({ id: 'old', statementOn: '2026-10-17', dueOn: '2026-11-17' }), due(), due({ id: 'd2', accountId: 'c2', dueOn: '2026-12-09' })],
+      }),
+    );
+    expect(list.map((event) => [event.title, event.day])).toEqual([
+      ['HDFC Regalia ••1188', '2026-12-05'],
+      ['Axis Magnus ••4321', '2026-12-09'],
+    ]);
   });
 });

@@ -81,6 +81,8 @@ export interface KnownAccount {
   readonly id: string;
   readonly last4: string | null;
   readonly type: 'savings' | 'current' | 'card';
+  /** The account's own currency, where the reader knows it: a card's payment due is recorded only for a rupee card. */
+  readonly currency?: string;
   /** A card that closes on its statement date says so; absent is at month end (card-cycles.md). */
   readonly cycleEnds?: 'month_end' | 'statement';
   /** The first month it closes on its statement date, `YYYY-MM`; absent is every month (card-cycles.md 6.1). */

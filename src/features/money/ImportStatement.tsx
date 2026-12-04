@@ -16,6 +16,8 @@ import type { ParsedStatement, StatementKind } from '../../domain/statement/comm
 import { matchStatement, type MatchResult } from '../../domain/statement/match.ts';
 import { findMoves } from '../../domain/statement/moves.ts';
 import { personalCredits, planImport, resolveRows, type Decision } from '../../domain/statement/plan.ts';
+import { cardDueShown } from '../../domain/calendar.ts';
+import { cardPaymentDue } from '../../domain/statement/cardDue.ts';
 import { cardNotes, statedBalances, type CycleEnds } from '../../domain/statement/statedBalance.ts';
 import { suggestCategories, suggestionWords, type Suggestion } from '../../domain/statement/suggestCategory.ts';
 import { CREDIT_CATEGORIES, CREDIT_LABEL, type CreditCategory } from '../../domain/credit.ts';
@@ -31,7 +33,7 @@ import { monthWord } from './closeMonth.ts';
 import { Select } from '../../ui/Select.tsx';
 import { Stepper } from '../../ui/Stepper.tsx';
 import { monthYear, firstStatementMonth, statementBeforeFirstMonth } from './cardCycleStart.ts';
-import { cardNoteWords, emiDebtWords, previewRows, statementDateChoice, type PreviewGroup, type PreviewRow } from './statementPreview.ts';
+import { cardNoteWords, emiDebtWords, paymentDueWords, previewRows, type PaymentDueState, statementDateChoice, type PreviewGroup, type PreviewRow } from './statementPreview.ts';
 import { cardDebtName, syncCardEmiDebts } from './cardEmiDebt.ts';
 import type { AccountsData } from './useAccounts.ts';
 
@@ -189,7 +191,32 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
   const plan = reads.length === 0 ? null : planImport(rowsAll, decisions, categories, moves);
   // Money in that would be private can be written only under the member it belongs to: for someone else it is said here, and the import waits.
   const blockedMoneyIn = plan === null || memberId === data.viewer.memberId ? 0 : personalCredits(plan.writes, visibility);
-  const canCommit = plan !== null && plan.canCommit && blockedMoneyIn === 0 && !gpayWithOthers;
+  // The payment a card statement asks for, for the Calendar (docs/design/calendar.md section 9, question 5). It is recorded with the statement, and a statement with nothing else new is still
+  // imported for it when the card does not have it yet and the Calendar would show it, so a statement read before there was a place for the date can be read again.
+  const dueOf = (read: Read) => (read.statement.kind === 'gpay_pdf' || read.statement.last4 === null ? null : cardPaymentDue(read.statement));
+  const cardForDue = (read: Read) => read.context.accounts.find((account) => account.type === 'card' && account.last4 === read.statement.last4);
+  // Whether the import will write it: the rule `commitImport` writes by, a rupee card that is there or is about to be added. A last four that is a bank account's, or a card in another currency, is not.
+  const dueWrites = (read: Read): boolean => {
+    if (dueOf(read) === null) return false;
+    const card = cardForDue(read);
+    if (card !== undefined) return card.currency === undefined || card.currency === 'INR';
+    return read.matched.accountsToAdd.some((account) => account.type === 'card' && account.last4 === read.statement.last4);
+  };
+  const dueState = (read: Read): PaymentDueState => {
+    const due = dueOf(read);
+    const held = read.context.paymentDues;
+    if (due === null || held === null) return 'unknown';
+    const card = cardForDue(read);
+    const ofCard = card === undefined ? [] : held.filter((each) => each.accountId === card.id);
+    const later = ofCard.map((each) => each.statementOn).filter((on) => on > due.statementOn).sort().pop() ?? null;
+    if (!cardDueShown(due, later, istCalendarDate(new Date()))) return 'not-shown';
+    return ofCard.some((each) => each.statementOn === due.statementOn && each.dueOn === due.dueOn && each.amountMinor === due.amountMinor) ? 'there' : 'new';
+  };
+  const dueIsNew = (read: Read): boolean => dueWrites(read) && dueState(read) === 'new';
+  // An owner and a partner have the Calendar; a contributor's dues are for the household's.
+  const seesCalendar = data.viewer.role === 'owner' || data.viewer.role === 'partner';
+  const dueToRecord = plan !== null && plan.undecided.length === 0 && reads.some(dueIsNew);
+  const canCommit = plan !== null && (plan.canCommit || dueToRecord) && blockedMoneyIn === 0 && !gpayWithOthers;
   const existingAll = reads.flatMap((read) => read.context.existing);
   const rows = reads.length === 0 ? [] : previewRows(rowsAll, decisions, existingAll, moves);
   const blocked = reads.some((read) => read.statement.problems.length > 0);
@@ -292,13 +319,13 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
     setFinishProblem(null);
     try {
       await verifyTotpCode(code);
-      const total = { entries: 0, credits: 0, witnesses: 0, accounts: 0, balances: 0, there: 0, conflicts: 0 };
+      const total = { entries: 0, credits: 0, witnesses: 0, accounts: 0, balances: 0, dues: 0, there: 0, conflicts: 0 };
       // The statements one after another, each with its own batch. A statement with nothing to write is left alone, unless a move needs the account it names.
       const needed = new Set(plan.writes.flatMap((write) => (write.kind === 'move' ? [flat[moves.find((pair) => pair.debit === write.index)?.credit ?? -1]?.statement ?? -1] : [])));
       const batches = new Map<number, string>();
       for (const [at, read] of reads.entries()) {
         const writes = plan.writes.filter((write) => flat[write.index]?.statement === at);
-        if (writes.length === 0 && !needed.has(at)) continue;
+        if (writes.length === 0 && !needed.has(at) && !dueIsNew(read)) continue;
         const dates = read.statement.lines.map((line) => line.date);
         const outcome = await commitImport({
           householdId: data.household.id,
@@ -311,6 +338,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
           statementLast4: read.statement.kind === 'gpay_pdf' ? null : read.statement.last4,
           accountsToAdd: accountsFor(read),
           balances: balancesOf(read, at),
+          paymentDue: dueOf(read),
           statementAccountType: read.statement.accountType,
           setCycleToStatement: read.statement.accountType === 'card' && read.statement.last4 !== null && statementDateFor.has(read.statement.last4),
           writes,
@@ -322,6 +350,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
         total.witnesses += outcome.witnessesAdded;
         total.accounts += outcome.accountsAdded;
         total.balances += outcome.balancesRecorded;
+        total.dues += outcome.paymentDuesRecorded;
         total.there += outcome.alreadyThere;
         total.conflicts += outcome.conflicts;
       }
@@ -348,6 +377,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
       if (total.witnesses > 0) parts.push(`${String(total.witnesses)} added to entries you already had`);
       if (total.accounts > 0) parts.push(`${String(total.accounts)} ${total.accounts === 1 ? 'account' : 'accounts'} added`);
       if (total.balances > 0) parts.push(`${String(total.balances)} ${total.balances === 1 ? 'balance' : 'balances'} recorded`);
+      if (total.dues > 0) parts.push(`${String(total.dues)} payment due ${total.dues === 1 ? 'date' : 'dates'} recorded for ${seesCalendar ? 'the Calendar' : 'the household’s Calendar'}`);
       if (total.there + made.alreadyThere > 0) parts.push(`${String(total.there + made.alreadyThere)} already there`);
       if (total.conflicts > 0) parts.push(`${String(total.conflicts)} left out: a payment with that reference is an entry you cannot see`);
       onDone(`Imported: ${parts.join(', ')}.`);
@@ -612,7 +642,8 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                   const balances = balancesOf(read, at);
                   const notes = notesOf(read);
                   const onItsDate = cycleOf(read) === 'statement';
-                  if (balances.length === 0 && notes.length === 0 && emiOffer(read, at) === null) return null;
+                  const due = dueWrites(read) ? dueOf(read) : null;
+                  if (balances.length === 0 && notes.length === 0 && emiOffer(read, at) === null && due === null) return null;
                   const amount = (minor: bigint): string => (read.statement.accountType === 'card' && minor < 0n ? `${show(-minor)} in credit` : show(minor));
                   return (
                     <div key={at} data-testid="statement-balances">
@@ -648,6 +679,11 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           {cardNoteWords(note, { amount, date: formatShortDate, month: (day) => monthWord(day.slice(0, 7)) })}
                         </p>
                       ))}
+                      {due !== null && (
+                        <p className="note mt-1" data-testid="statement-payment-due">
+                          {paymentDueWords(due, dueState(read), seesCalendar ? 'calendar' : 'household', { amount, date: formatShortDate })}
+                        </p>
+                      )}
                       {(() => {
                         const offer = emiOffer(read, at);
                         if (offer === null) return null;
@@ -763,7 +799,9 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
 
                 {plan.nothingToWrite && (
                   <p className="note" role="status" data-testid="statement-nothing">
-                    Everything in this statement is already here or left out, so there is nothing to import.
+                    {dueToRecord
+                      ? 'Everything in this statement is already here or left out. Only its payment due date is new, and importing records that.'
+                      : 'Everything in this statement is already here or left out, so there is nothing to import.'}
                   </p>
                 )}
 

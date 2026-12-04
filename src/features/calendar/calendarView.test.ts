@@ -83,6 +83,7 @@ describe('the tiles and where a row goes', () => {
     expect(sourceScreen({ source: { kind: 'holding', id: 'd1' } })).toEqual({ screen: 'holding', filters: { id: 'd1' } });
     expect(sourceScreen({ source: { kind: 'policy', id: 'p1' } }).screen).toBe('insurance');
     expect(sourceScreen({ source: { kind: 'recurring_rule', id: 'r1' } }).screen).toBe('settings');
+    expect(sourceScreen({ source: { kind: 'card', id: 'c1' } }).screen).toBe('accounts');
     expect(sourceScreen({ source: { kind: 'income_rule', id: 'i1' } }).screen).toBe('money');
   });
 });

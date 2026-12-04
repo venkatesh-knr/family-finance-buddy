@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../lib/money.ts';
 import type { IsoDate } from '../lib/dates.ts';
-import { calendarEvents, type CalendarEvent, type CalendarSources, type FixedIncomeSource, type PolicySource, type RuleSource } from './calendar.ts';
+import { calendarEvents, cardDueShown, type CalendarEvent, type CalendarSources, type CardDueSource, type FixedIncomeSource, type PolicySource, type RuleSource } from './calendar.ts';
 import type { FixedIncomePosition } from './fixed-income.ts';
 
 /**
@@ -12,7 +12,7 @@ const inr = (minor: number) => money(BigInt(minor), 'INR');
 const usd = (minor: number) => money(BigInt(minor), 'USD');
 const day = (value: string) => value as IsoDate;
 
-const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [] };
+const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [] };
 const viewer = { memberId: 'me' };
 
 const deposit = (over: Partial<FixedIncomePosition> = {}): FixedIncomePosition => ({
@@ -80,6 +80,18 @@ const rule = (over: Partial<RuleSource> = {}): RuleSource => ({
   cadence: 'monthly',
   nextDue: day('2026-12-01'),
   status: 'active',
+  ...over,
+});
+
+const cardDue = (over: Partial<CardDueSource> = {}): CardDueSource => ({
+  id: 'c1',
+  title: 'HDFC Regalia ••1188',
+  memberId: 'me',
+  visibility: 'household',
+  isArchived: false,
+  statementOn: day('2026-11-17'),
+  dueOn: day('2026-12-05'),
+  amount: inr(2_864_000),
   ...over,
 });
 
@@ -329,5 +341,82 @@ describe('CAL-I6 — closed, lapsed, archived, paused and paid-out sources have 
   it('a bond’s coupons stop at its maturity', () => {
     const events = read({ fixedIncome: [holding(bond({ maturity: day('2027-03-01') }))] }, '2026-11-29', '2026-11-29', '2028-12-31');
     expect(events.filter((event) => event.kind === 'coupon').map((event) => event.day)).toEqual(['2027-03-01']);
+  });
+});
+
+describe('a card’s payment due (calendar.md section 9, question 5)', () => {
+  it('is an event on the day the latest statement says it is due, with that statement’s sum in the card’s own currency', () => {
+    const events = read({ cardDues: [cardDue()] });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ day: '2026-12-05', kind: 'payment', title: 'HDFC Regalia ••1188', overdue: false, daysAway: 6, source: { kind: 'card', id: 'c1' } });
+    expect(events[0]?.amount).toEqual(inr(2_864_000));
+  });
+
+  it('is the latest statement’s only: a later statement supersedes an earlier one, whatever order they are given in', () => {
+    const earlier = cardDue({ statementOn: day('2026-10-17'), dueOn: day('2026-11-05'), amount: inr(2_020_000) });
+    const later = cardDue();
+    expect(read({ cardDues: [later, earlier] }, '2026-10-30', '2026-10-30', '2026-12-31').map((event) => event.day)).toEqual(['2026-12-05']);
+    expect(read({ cardDues: [earlier, later] }, '2026-10-30', '2026-10-30', '2026-12-31').map((event) => event.day)).toEqual(['2026-12-05']);
+  });
+
+  it('keeps each card’s own latest, and two cards on one day are two events, each with its own sum', () => {
+    const other = cardDue({ id: 'c2', title: 'Axis Magnus ••4321', dueOn: day('2026-12-05'), amount: usd(15_000) });
+    const events = read({ cardDues: [cardDue(), other] });
+    expect(events.map((event) => event.title)).toEqual(['Axis Magnus ••4321', 'HDFC Regalia ••1188']);
+    expect(events.map((event) => event.amount?.currency)).toEqual(['USD', 'INR']);
+  });
+
+  it('a due that has passed says so for seven days, whatever the window starts at, and is then no longer shown', () => {
+    const at = (today: string) => read({ cardDues: [cardDue({ dueOn: day('2026-11-20') })] }, today, '2026-12-20', '2027-02-28');
+    expect(at('2026-11-21')[0]).toMatchObject({ day: '2026-11-20', overdue: true, daysAway: -1 });
+    expect(at('2026-11-27')[0]).toMatchObject({ overdue: true, daysAway: -7 });
+    expect(at('2026-11-28')).toEqual([]);
+  });
+
+  it('today’s is not overdue', () => {
+    expect(read({ cardDues: [cardDue({ dueOn: day('2026-11-29') })] })[0]).toMatchObject({ overdue: false, daysAway: 0 });
+  });
+
+  it('is left out of a window it is not in', () => {
+    expect(read({ cardDues: [cardDue()] }, '2026-11-29', '2026-12-06', '2026-12-31')).toEqual([]);
+  });
+
+  it('CAL-I6 — an archived card has none', () => {
+    expect(read({ cardDues: [cardDue({ isArchived: true })] })).toEqual([]);
+  });
+
+  it('CAL-I4 — is the viewer’s to see only if its card is, and it is the card’s member’s for Mine and Household', () => {
+    expect(read({ cardDues: [cardDue({ visibility: 'personal', memberId: 'other' })] })).toEqual([]);
+    expect(read({ cardDues: [cardDue({ memberId: 'other' })] })[0]).toMatchObject({ memberId: 'other' });
+  });
+
+  it('CAL-I1 — is derived from the records: the same statement read twice gives the same event, and a newer statement changes exactly this card’s', () => {
+    const before = read({ cardDues: [cardDue()], expenseRules: [rule()] });
+    const after = read({ cardDues: [cardDue(), cardDue({ statementOn: day('2026-12-17'), dueOn: day('2027-01-05'), amount: inr(1) })], expenseRules: [rule()] }, '2026-11-29', '2026-11-29', '2027-02-28');
+    expect(summary(after).filter((line) => !line.includes('HDFC'))).toEqual(summary(before).filter((line) => !line.includes('HDFC')));
+    expect(after.filter((event) => event.title.includes('HDFC')).map((event) => event.day)).toEqual(['2027-01-05']);
+  });
+});
+
+describe('whether the calendar shows a card’s due (the import says so before it is recorded)', () => {
+  const shown = (dueOn: string, today: string, later: string | null = null) => cardDueShown({ statementOn: day('2026-11-17'), dueOn: day(dueOn) }, later === null ? null : day(later), day(today));
+
+  it('is shown from now until a week after its date', () => {
+    expect(shown('2026-12-05', '2026-11-29')).toBe(true);
+    expect(shown('2026-12-05', '2026-12-05')).toBe(true);
+    expect(shown('2026-12-05', '2026-12-12')).toBe(true);
+    expect(shown('2026-12-05', '2026-12-13')).toBe(false);
+  });
+
+  it('is not shown once a later statement of the card is recorded, whatever its date', () => {
+    expect(shown('2026-12-05', '2026-11-29', '2026-12-17')).toBe(false);
+    expect(shown('2026-12-05', '2026-11-29', '2026-11-17')).toBe(true);
+  });
+
+  it('agrees with the events the calendar draws: shown exactly when there is an event', () => {
+    for (const today of ['2026-11-29', '2026-12-05', '2026-12-12', '2026-12-13', '2027-01-20']) {
+      const events = read({ cardDues: [cardDue()] }, today, today, '2027-03-31');
+      expect(events.length > 0, `on ${today}`).toBe(cardDueShown({ statementOn: day('2026-11-17'), dueOn: day('2026-12-05') }, null, day(today)));
+    }
   });
 });

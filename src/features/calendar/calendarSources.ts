@@ -9,8 +9,8 @@
  * paid out is the Holdings screen's own list (`paidOutHoldings`), so the two cannot disagree on which have.
  */
 
-import type { CalendarSources, FixedIncomeSource, PolicySource, RuleSource } from '../../domain/calendar.ts';
-import type { FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
+import type { CalendarSources, CardDueSource, FixedIncomeSource, PolicySource, RuleSource } from '../../domain/calendar.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
 import { buildPosition } from '../holdings/fixedIncomeRows.ts';
 
 export interface CalendarRecords {
@@ -22,7 +22,14 @@ export interface CalendarRecords {
   readonly policies: readonly InsurancePolicy[];
   readonly expenseRules: readonly RecurringRule[];
   readonly incomeRules: readonly IncomeRule[];
+  /** The accounts the viewer can read, which name a card; a due whose card is not among them is not shown (CAL-I4). */
+  readonly accounts: readonly Account[];
+  readonly cardDues: readonly CardPaymentDue[];
 }
+
+/** A card as the household names it: "HDFC Regalia ••1188", with the last four said once. */
+const cardTitle = (card: Pick<Account, 'name' | 'last4'>): string =>
+  card.last4 === null || card.last4 === '' || card.name.includes(`••${card.last4}`) ? card.name : `${card.name} ••${card.last4}`;
 
 export function calendarSources(records: CalendarRecords): CalendarSources {
   const holdingOf = new Map(records.holdings.map((holding) => [holding.id, holding]));
@@ -70,5 +77,14 @@ export function calendarSources(records: CalendarRecords): CalendarSources {
     status: source.status,
   });
 
-  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule) };
+  const cardOf = new Map(records.accounts.map((account) => [account.id, account]));
+  const cardDues = records.cardDues.flatMap((due): CardDueSource[] => {
+    const card = cardOf.get(due.accountId);
+    // A due follows its card, and a card the viewer cannot read has no due for them.
+    if (card === undefined) return [];
+    // A card has no private form: the household's, whichever member holds it.
+    return [{ id: card.id, title: cardTitle(card), memberId: card.memberId, visibility: 'household', isArchived: card.isArchived, statementOn: due.statementOn, dueOn: due.dueOn, amount: due.amount }];
+  });
+
+  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues };
 }

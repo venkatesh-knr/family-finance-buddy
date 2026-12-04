@@ -118,8 +118,8 @@ export function CalendarScreen({ privacy, householdId }: { privacy: boolean; hou
         <section className="card" aria-label="Nothing due">
           <p className="cal-empty-head">{nothingDue(3)}</p>
           <p className="note mt-2">
-            Events come from records that carry a date: a policy with a renewal date, a deposit or a bond, and a recurring payment or money you expect. Add one
-            and its dates appear here.
+            Events come from records that carry a date: a policy with a renewal date, a deposit or a bond, a recurring payment or money you expect, and a card statement
+            you import. Add one and its dates appear here.
           </p>
         </section>
       ) : (
