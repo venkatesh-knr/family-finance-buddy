@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { testName } from './created.ts';
 
@@ -261,4 +262,85 @@ test.describe('at 375px and 200% text', () => {
     // The long name is whole on the page, not truncated with an ellipsis.
     await expect(rowOf(page, OVERDUE)).toContainText(OVERDUE);
   });
+});
+
+/**
+ * A card's payment due (docs/design/calendar.md section 9, question 5). A card statement is a PDF and cannot be given to the import here, so the card and the dues it would write are
+ * written through the API as the signed-in owner, with the policies that apply: the import's own writing is held by `statementImport` and the pgTAP file, and what is read back and drawn
+ * is what this proves. The household is reset after the run, which clears them.
+ */
+function bundleEnv(): { url: string; key: string } {
+  const text = readFileSync('.env', 'utf8');
+  const read = (name: string): string => {
+    const match = new RegExp(`^${name}=(.*)$`, 'm').exec(text);
+    if (match?.[1] === undefined) throw new Error(`${name} is not in .env`);
+    return match[1].trim().replace(/^["']|["']$/g, '');
+  };
+  return { url: read('VITE_SUPABASE_URL'), key: read('VITE_SUPABASE_PUBLISHABLE_KEY') };
+}
+
+const SOON = testName('calendar-card-soon');
+const LAPSED = testName('calendar-card-lapsed');
+const LONG_GONE = testName('calendar-card-long-gone');
+
+test('a card’s payment due is on the agenda with its sum, says Check: for a week once it has passed, and is then let go', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/#/overview');
+  await expect(page.getByText(/^(Loading|Reading)…$/)).toHaveCount(0, { timeout: 30_000 });
+  const session = await page.evaluate(() => {
+    let token = '';
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) ?? '';
+      if (key.startsWith('sb-') && key.endsWith('-auth-token')) token = (JSON.parse(localStorage.getItem(key) ?? '{}') as { access_token?: string }).access_token ?? '';
+    }
+    return { token, household: localStorage.getItem('finance-buddy:household') ?? '' };
+  });
+  expect(session.token, 'a signed-in session').not.toBe('');
+  expect(session.household, 'the household the run switched to').not.toBe('');
+
+  const { url, key } = bundleEnv();
+  const headers = { apikey: key, authorization: `Bearer ${session.token}`, 'content-type': 'application/json', prefer: 'return=representation' };
+  const members = (await (await page.request.get(`${url}/rest/v1/member?household_id=eq.${session.household}&select=id&limit=1`, { headers })).json()) as { id: string }[];
+  const memberId = members[0]?.id;
+  expect(memberId, 'a member to hold the cards').toBeDefined();
+
+  const cards = [
+    { name: SOON, last4: '4242', due: istDay(4), minor: '2864000' },
+    { name: LAPSED, last4: '4343', due: istDay(-3), minor: '150000' },
+    { name: LONG_GONE, last4: '4444', due: istDay(-9), minor: '99900' },
+  ];
+  for (const card of cards) {
+    const made = await page.request.post(`${url}/rest/v1/account`, {
+      headers,
+      data: { household_id: session.household, member_id: memberId, name: card.name, type: 'card', currency: 'INR', visibility: 'household', account_last4: card.last4 },
+    });
+    expect(made.ok(), await made.text()).toBe(true);
+    const accountId = ((await made.json()) as { id: string }[])[0]?.id;
+    const due = await page.request.post(`${url}/rest/v1/card_payment_due`, {
+      headers,
+      data: { household_id: session.household, account_id: accountId, statement_on: istDay(-20), due_on: card.due, amount_minor: card.minor, currency: 'INR' },
+    });
+    expect(due.ok(), await due.text()).toBe(true);
+  }
+
+  await openCalendar(page);
+  // The cards are held by the household's first member, who may not be the one signed in: a card is its member's on Mine, and everyone's on Household.
+  await page.getByRole('group', { name: 'Whose events' }).getByRole('button', { name: 'Household' }).click();
+  const soon = rowOf(page, SOON);
+  await expect(soon).toBeVisible({ timeout: 20_000 });
+  await expect(soon).toContainText('••4242');
+  await expect(soon).toContainText('Payment due');
+  await expect(soon).toContainText('₹28,640.00');
+  await expect(soon).toContainText('in 4 days');
+
+  const lapsed = page.getByRole('region', { name: 'Overdue' }).getByRole('link').filter({ hasText: LAPSED });
+  await expect(lapsed).toBeVisible();
+  await expect(lapsed).toContainText('₹1,500.00');
+  await expect(lapsed).toContainText(/Check: 3 days ago/);
+
+  // Nine days on, a bill the statements have not said was paid is not called out for ever: it is not on the page.
+  await expect(page.getByTestId('calendar')).not.toContainText(LONG_GONE);
+
+  await soon.click();
+  await expect(page).toHaveURL((address) => /accounts/.test(address.hash));
 });

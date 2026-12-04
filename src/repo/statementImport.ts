@@ -21,10 +21,12 @@
 import type { AccountToAdd, ExistingCredit, ExistingEntry, ExistingTransfer, KnownAccount, NewEntry } from '../domain/statement/match.ts';
 import type { NewMove } from '../domain/statement/moves.ts';
 import { creditVisibility, personalCredits, type PlannedWrite } from '../domain/statement/plan.ts';
+import type { CardPaymentDue as StatedPaymentDue } from '../domain/statement/cardDue.ts';
 import { balanceWrites, type StatedBalance } from '../domain/statement/statedBalance.ts';
 import type { StatementKind } from '../domain/statement/common.ts';
 import { addDays, isIsoDate, type IsoDate } from '../lib/dates.ts';
 import { addAccount, listAccounts } from './accounts.ts';
+import { listCardDues } from './cardDues.ts';
 import { supabase } from './client.ts';
 import { toExistingEntry } from './statementImportMapping.ts';
 import type { HistoryEntry } from '../domain/statement/suggestCategory.ts';
@@ -55,6 +57,8 @@ export interface MatchingContext {
   readonly existingTransfers: readonly ExistingTransfer[];
   /** The dues recorded for the household's cards around the statement's dates, typed and stated: a statement for the same cycle replaces a typed one, and the preview says so (card-cycles.md 5, CY-I13); the latest before a statement is where one that prints no period opens. */
   readonly cardDues: readonly { readonly accountId: string; readonly asAt: IsoDate; readonly balanceMinor: bigint; readonly source: 'typed' | 'statement' }[];
+  /** The payments the household's card statements already ask for, one per card and statement date: a statement whose due is already here is not written again (docs/design/calendar.md section 9, question 5). */
+  readonly paymentDues: readonly { readonly accountId: string; readonly statementOn: IsoDate; readonly dueOn: IsoDate; readonly amountMinor: bigint }[] | null;
   /** The member each existing entry is under: a witness added to it carries the same. */
   readonly memberOf: ReadonlyMap<string, Uuid>;
   readonly accounts: readonly KnownAccount[];
@@ -71,7 +75,7 @@ export async function readMatchingContext(input: {
   const client = supabase();
   const { householdId } = input;
 
-  const [accounts, entries, credits, transfers, typed] = await Promise.all([
+  const [accounts, entries, credits, transfers, typed, paymentDuesRead] = await Promise.all([
     listAccounts(householdId),
     client
       .from('expense_txn')
@@ -101,6 +105,8 @@ export async function readMatchingContext(input: {
       .eq('household_id', householdId)
       .gte('as_at', addDays(input.from, -CYCLE_WINDOW_DAYS))
       .lte('as_at', addDays(input.to, CYCLE_WINDOW_DAYS)),
+    // Which dues are already recorded, for what the preview says of this one. Null when they could not be read: the preview then says only that the date is kept, since it cannot say whether the Calendar will show it.
+    listCardDues(householdId).catch(() => null),
   ]);
   if (entries.error !== null) throw failure(entries.error);
   if (credits.error !== null) throw failure(credits.error);
@@ -171,13 +177,16 @@ export async function readMatchingContext(input: {
     return { accountId: r.account_id, asAt: r.as_at, balanceMinor: toBigIntExact(r.balance_minor, 'account_balance.balance_minor'), source: r.source === 'statement' ? ('statement' as const) : ('typed' as const) };
   });
 
+  const paymentDues = paymentDuesRead === null ? null : paymentDuesRead.map((due) => ({ accountId: due.accountId, statementOn: due.statementOn, dueOn: due.dueOn, amountMinor: due.amount.minor }));
+
   return {
     existing,
     existingCredits,
     existingTransfers,
     cardDues,
+    paymentDues,
     memberOf,
-    accounts: accounts.map((account) => ({ id: account.id, last4: account.last4, type: account.type, ...(account.cycleEnds === undefined ? {} : { cycleEnds: account.cycleEnds }), ...(account.cycleFrom === undefined ? {} : { cycleFrom: account.cycleFrom }) })),
+    accounts: accounts.map((account) => ({ id: account.id, last4: account.last4, type: account.type, currency: account.currency, ...(account.cycleEnds === undefined ? {} : { cycleEnds: account.cycleEnds }), ...(account.cycleFrom === undefined ? {} : { cycleFrom: account.cycleFrom }) })),
     knownLineHashes: known,
   };
 }
@@ -224,6 +233,8 @@ export interface ImportRequest {
   readonly accountsToAdd: readonly AccountToAdd[];
   /** What the statement states of the account's balance (`statedBalance.ts`), recorded against the account it is of. */
   readonly balances: readonly StatedBalance[];
+  /** The payment a card statement asks for (`cardDue.ts`), recorded against the card it is of for the Calendar. Absent is none. */
+  readonly paymentDue?: StatedPaymentDue | null;
   /** Whether the statement is of a card or of a bank account: its balances are written only to an account of the same kind, since a card's is what is owed. */
   readonly statementAccountType: 'bank' | 'card';
   /** The person said, in the preview, that the card this statement is of closes on its statement date: it is set so before its balances are recorded (card-cycles.md 5). */
@@ -237,6 +248,8 @@ export interface ImportOutcome {
   readonly accountsAdded: number;
   /** Balances the statement stated, now recorded for the month close. */
   readonly balancesRecorded: number;
+  /** Card payment dues the statement asked for, now recorded for the Calendar: none or one. */
+  readonly paymentDuesRecorded: number;
   readonly entriesCreated: number;
   /** Credits (money in, and a card's refunds) made from lines. */
   readonly creditsCreated: number;
@@ -416,6 +429,7 @@ export async function commitImport(request: ImportRequest): Promise<ImportOutcom
   // 4. What the statement states of the account's balance. One per account, day and source: a statement read again states the same figures and replaces them, and a figure a
   // person typed for the same day is a separate row that the month close sets aside for this one.
   let balancesRecorded = 0;
+  let paymentDuesRecorded = 0;
   const statementAccount = request.statementLast4 === null ? null : (accountByLast4.get(request.statementLast4) ?? null);
   const target = statementAccount === null ? undefined : accountOf.get(statementAccount);
   // Only to an account of the kind the statement is of, and in rupees: a card's balance is what is owed, a bank account's what is held, and the two must not be mixed.
@@ -454,9 +468,26 @@ export async function commitImport(request: ImportRequest): Promise<ImportOutcom
       if (error !== null) throw failure(error);
       balancesRecorded += 1;
     }
+    // The payment the statement asks for, whichever way the card closes its month: it is recorded for a card only, in its own currency, one per statement date (a statement read again replaces its own).
+    if (target.type === 'card' && request.paymentDue !== undefined && request.paymentDue !== null) {
+      const { error } = await client.from('card_payment_due').upsert(
+        {
+          household_id: householdId,
+          account_id: statementAccount,
+          statement_on: request.paymentDue.statementOn,
+          due_on: request.paymentDue.dueOn,
+          amount_minor: request.paymentDue.amountMinor.toString(),
+          currency: target.currency,
+          source_batch_id: batchId,
+        },
+        { onConflict: 'account_id,statement_on' },
+      );
+      if (error !== null) throw failure(error);
+      paymentDuesRecorded += 1;
+    }
   }
 
-  return { batchId, accountsAdded, balancesRecorded, entriesCreated, creditsCreated, witnessesAdded, alreadyThere, conflicts };
+  return { batchId, accountsAdded, balancesRecorded, paymentDuesRecorded, entriesCreated, creditsCreated, witnessesAdded, alreadyThere, conflicts };
 }
 
 /** The first and last dates of a set of lines, or null for none. */

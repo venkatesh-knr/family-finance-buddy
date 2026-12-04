@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StatementLine } from '../../domain/statement/common.ts';
 import type { ExistingEntry, MatchedRow, NewCredit, NewEntry, Proposal } from '../../domain/statement/match.ts';
 import { findMoves } from '../../domain/statement/moves.ts';
-import { cardNoteWords, decisionLabel, emiDebtWords, lineTitle, previewRows, statementDateChoice } from './statementPreview.ts';
+import { cardNoteWords, decisionLabel, emiDebtWords, lineTitle, paymentDueWords, previewRows, statementDateChoice } from './statementPreview.ts';
 
 /**
  * What the import's preview says of each line (docs/design/spending-capture.md section 4): what the statement printed in words a person can read, what the import will do, and what the
@@ -212,5 +212,31 @@ describe('CY-I17 — what the preview says of a card’s EMI plans', () => {
       note: 'The ₹60000 converted to EMIs is added to “HDFC Regalia ••1188 — EMI plans”, which is already in your debts.',
       explained: 'The ₹60000 counts as spent in this cycle; each instalment’s principal as paid to loans.',
     });
+  });
+});
+
+describe('what the preview says of the payment a card statement asks for', () => {
+  const format = { amount: (minor: bigint) => `₹${String(minor / 100n)}`, date: (day: string) => day };
+  const due = { dueOn: '2026-12-05', amountMinor: 2_864_000n } as const;
+  const head = 'Payment due 2026-12-05: ₹28640.';
+
+  it('says it will be on the Calendar when it is new and the Calendar will show it, and that it already is when the card has it', () => {
+    expect(paymentDueWords(due, 'new', 'calendar', format)).toBe(`${head} It will be on the Calendar.`);
+    expect(paymentDueWords(due, 'there', 'calendar', format)).toBe(`${head} Already on the Calendar.`);
+  });
+
+  it('does not promise the Calendar a date it will not show: an older statement, or a date a week past', () => {
+    for (const audience of ['calendar', 'household'] as const) {
+      expect(paymentDueWords(due, 'not-shown', audience, format)).toBe(`${head} The Calendar shows only a card’s latest statement, and for a week after its date, so it will not show this one.`);
+    }
+  });
+
+  it('says only that it is kept when the dues already recorded could not be read, since whether the Calendar will show it is not known', () => {
+    expect(paymentDueWords(due, 'unknown', 'calendar', format)).toBe(`${head} It is kept with the card.`);
+  });
+
+  it('tells someone with no Calendar of their own that it is kept for the household’s', () => {
+    expect(paymentDueWords(due, 'new', 'household', format)).toBe(`${head} It is kept for the household’s Calendar.`);
+    expect(paymentDueWords(due, 'there', 'household', format)).toBe(`${head} Already kept for the household’s Calendar.`);
   });
 });

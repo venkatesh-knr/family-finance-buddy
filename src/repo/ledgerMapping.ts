@@ -21,6 +21,7 @@ import {
   VISIBILITIES,
   type Account,
   type AccountBalance,
+  type CardPaymentDue,
   type Credit,
   type IncomeRule,
   type LoanPayment,
@@ -96,6 +97,20 @@ function emiOf<K extends 'emiConvertedMinor' | 'emiPrincipalMinor'>(row: Record<
   if (raw === undefined || raw === null) return {};
   const value = toBigIntExact(raw, `account_balance.${column}`);
   return value === 0n ? {} : ({ [key]: value } as { readonly [P in K]?: bigint });
+}
+
+/** A card statement's payment due: the statement it is of, the day it is due and the sum (card_payment_due; docs/design/calendar.md section 9). */
+export function toCardPaymentDue(raw: unknown): CardPaymentDue {
+  const row = requireRecord(raw, 'card_payment_due');
+  const currency = requireString(row['currency'], 'card_payment_due.currency');
+  return {
+    id: requireString(row['id'], 'card_payment_due.id'),
+    householdId: requireString(row['household_id'], 'card_payment_due.household_id'),
+    accountId: requireString(row['account_id'], 'card_payment_due.account_id'),
+    statementOn: requireIsoDate(row['statement_on'], 'card_payment_due.statement_on'),
+    dueOn: requireIsoDate(row['due_on'], 'card_payment_due.due_on'),
+    amount: money(toBigIntExact(row['amount_minor'], 'card_payment_due.amount_minor'), currency),
+  };
 }
 
 export function toCredit(raw: unknown): Credit {

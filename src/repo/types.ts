@@ -1153,6 +1153,16 @@ export interface AccountPatch {
 export type BalanceSource = 'typed' | 'statement';
 export const BALANCE_SOURCES: readonly BalanceSource[] = ['typed', 'statement'];
 
+/** The payment a card statement asks for: the statement's date, the day it is due and the sum, in the card's currency (docs/design/calendar.md section 9, question 5). Read as the card is. */
+export interface CardPaymentDue {
+  readonly id: Uuid;
+  readonly householdId: Uuid;
+  readonly accountId: Uuid;
+  readonly statementOn: IsoDate;
+  readonly dueOn: IsoDate;
+  readonly amount: Money;
+}
+
 /** A balance of an account as at a day: for a card, the amount due, positive. */
 export interface AccountBalance {
   readonly id: Uuid;

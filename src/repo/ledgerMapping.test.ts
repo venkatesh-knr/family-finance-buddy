@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MalformedRowError } from '../lib/guards.ts';
-import { toAccount, toAccountBalance, toCashReserve, toCredit, toLoanPayment, toPrivateClose, toIncomeRule, toMoneyTotals, toTaxInput, toTransfer, toYearlyIncomeTotals } from './ledgerMapping.ts';
+import { toAccount, toAccountBalance, toCardPaymentDue, toCashReserve, toCredit, toLoanPayment, toPrivateClose, toIncomeRule, toMoneyTotals, toTaxInput, toTransfer, toYearlyIncomeTotals } from './ledgerMapping.ts';
 
 /**
  * The mapping from the ledger's rows to the app's vocabulary (docs/design/ledger-income.md section 12). Rows are as PostgREST returns them:
@@ -307,5 +307,19 @@ describe('the sum functions’ rows', () => {
 
   it('refuses a figure too large to have survived JSON rather than understating a household total', () => {
     expect(() => toMoneyTotals({ currency: 'INR', came_in_minor: 1e21, refunds_minor: '0' })).toThrow(MalformedRowError);
+  });
+});
+
+describe('toCardPaymentDue', () => {
+  const row = { id: 'd1', household_id: 'h1', account_id: 'a1', statement_on: '2026-11-17', due_on: '2026-12-05', amount_minor: '2864000', currency: 'INR' };
+
+  it('reads the statement, the due day and the sum exactly, in the card’s currency', () => {
+    expect(toCardPaymentDue(row)).toEqual({ id: 'd1', householdId: 'h1', accountId: 'a1', statementOn: '2026-11-17', dueOn: '2026-12-05', amount: { minor: 2_864_000n, currency: 'INR' } });
+  });
+
+  it('refuses a row that is not one rather than guessing: a date that is not a date, a sum that is not whole', () => {
+    expect(() => toCardPaymentDue({ ...row, due_on: '5 Dec' })).toThrow();
+    expect(() => toCardPaymentDue({ ...row, amount_minor: '28640.5' })).toThrow();
+    expect(() => toCardPaymentDue({ ...row, currency: undefined })).toThrow();
   });
 });

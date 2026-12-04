@@ -8,12 +8,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarSources } from '../../domain/calendar.ts';
 import { istCalendarDate, type IsoDate } from '../../lib/dates.ts';
+import { listAccounts } from '../../repo/accounts.ts';
+import { listCardDues } from '../../repo/cardDues.ts';
 import { listFixedIncome } from '../../repo/fixedIncome.ts';
 import { listHoldings } from '../../repo/holdings.ts';
 import { listIncomeRules } from '../../repo/incomeRules.ts';
 import { listPlan } from '../../repo/planning.ts';
 import { listRules } from '../../repo/recurring.ts';
-import type { FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Member, RecurringRule } from '../../repo/types.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Member, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources } from './calendarSources.ts';
 
@@ -33,9 +35,9 @@ export interface CalendarData {
 }
 
 /** Every kind of record the calendar reads, in words. */
-export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect'];
+export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments'];
 
-const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [] };
+const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [] };
 
 export function useCalendar(householdId: string | null): CalendarData {
   const [today] = useState(() => istCalendarDate(new Date()));
@@ -47,6 +49,8 @@ export function useCalendar(householdId: string | null): CalendarData {
   const [policies, setPolicies] = useState<readonly InsurancePolicy[]>([]);
   const [expenseRules, setExpenseRules] = useState<readonly RecurringRule[]>([]);
   const [incomeRules, setIncomeRules] = useState<readonly IncomeRule[]>([]);
+  const [accounts, setAccounts] = useState<readonly Account[]>([]);
+  const [cardDues, setCardDues] = useState<readonly CardPaymentDue[]>([]);
   const [unread, setUnread] = useState<readonly string[]>([]);
   const [viewerKnown, setViewerKnown] = useState(false);
   // A read that answers after a newer one was asked for is not shown: the household may have changed in between.
@@ -56,12 +60,14 @@ export function useCalendar(householdId: string | null): CalendarData {
     if (householdId === null) return;
     const turn = ++asked.current;
     const fy = Number(today.slice(0, 4));
-    const [holdingsRead, termsRead, planRead, rulesRead, incomeRead] = await Promise.allSettled([
+    const [holdingsRead, termsRead, planRead, rulesRead, incomeRead, accountsRead, duesRead] = await Promise.allSettled([
       listHoldings({ householdId }),
       listFixedIncome(householdId),
       listPlan({ householdId, fy }),
       listRules(householdId),
       listIncomeRules(householdId),
+      listAccounts(householdId),
+      listCardDues(householdId),
     ]);
     if (turn !== asked.current) return;
 
@@ -98,6 +104,15 @@ export function useCalendar(householdId: string | null): CalendarData {
       setIncomeRules([]);
       missed.push('money you expect');
     }
+    // A card's due needs the card that names it as well as the due: with either unread, none is shown and the card payments are said to be unread.
+    if (accountsRead.status === 'fulfilled' && duesRead.status === 'fulfilled') {
+      setAccounts(accountsRead.value);
+      setCardDues(duesRead.value);
+    } else {
+      setAccounts([]);
+      setCardDues([]);
+      missed.push('card payments');
+    }
     // Who is looking comes from the holdings read or the plan read. With neither there is no telling whose a personal record is, so nothing is
     // shown as read, and every source is said to be unread rather than some dropped without a word.
     const viewerKnown = holdingsRead.status === 'fulfilled' || planRead.status === 'fulfilled';
@@ -114,8 +129,8 @@ export function useCalendar(householdId: string | null): CalendarData {
   const sources = useMemo<CalendarSources>(() => {
     if (loading || !viewerKnown) return EMPTY;
     const paidOut = paidOutHoldings(fixedIncome.terms, fixedIncome.renewals, today);
-    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules });
-  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, today]);
+    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules, accounts, cardDues });
+  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, accounts, cardDues, today]);
 
   const bondIds = useMemo(() => new Set(fixedIncome.terms.filter((terms) => terms.kind === 'bond').map((terms) => terms.holdingId)), [fixedIncome]);
 

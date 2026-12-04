@@ -22,7 +22,7 @@ export type EventKind = 'matures' | 'coupon' | 'policy' | 'payment' | 'expected'
 
 /** What the calendar opens when an event is pressed. */
 export interface EventSource {
-  readonly kind: 'holding' | 'policy' | 'recurring_rule' | 'income_rule';
+  readonly kind: 'holding' | 'policy' | 'recurring_rule' | 'income_rule' | 'card';
   readonly id: string;
 }
 
@@ -79,15 +79,39 @@ export interface RuleSource extends Owned {
   readonly status: 'active' | 'paused' | 'archived';
 }
 
+/**
+ * What a card statement asks for (`card_payment_due`): the statement it is of and the day it is due. The source is a card, so `id` and `title` are the card's and several statements of one card
+ * may be given: only the latest statement's is an event, since a later statement supersedes an earlier (section 9, question 5).
+ */
+export interface CardDueSource extends Owned {
+  readonly isArchived: boolean;
+  readonly statementOn: IsoDate;
+  readonly dueOn: IsoDate;
+  /** What the statement says is due, in the card's own currency. */
+  readonly amount: Money;
+}
+
 export interface CalendarSources {
   readonly fixedIncome: readonly FixedIncomeSource[];
   readonly policies: readonly PolicySource[];
   readonly expenseRules: readonly RuleSource[];
   readonly incomeRules: readonly RuleSource[];
+  readonly cardDues: readonly CardDueSource[];
 }
 
 const MONTHS: Record<Cadence, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 const KIND_ORDER: Record<EventKind, number> = { coupon: 0, matures: 1, policy: 2, payment: 3, expected: 4 };
+/** How long after its due date a card's payment still says *Check:*. A statement is the only thing that says the bill was paid, so a due that passed is called out for a week and then let go (the maintainer, 4 December 2026). */
+export const CARD_DUE_GRACE_DAYS = 7;
+/**
+ * Whether the calendar shows a card's payment due: it is the card's latest statement's (no later statement is recorded) and no more than a week past its date. The statement import says so
+ * before it records a due, so a person is never told a date will be on the calendar that the calendar will not show.
+ */
+export function cardDueShown(due: { readonly statementOn: IsoDate; readonly dueOn: IsoDate }, laterStatementOn: IsoDate | null, today: IsoDate): boolean {
+  if (laterStatementOn !== null && laterStatementOn > due.statementOn) return false;
+  return daysBetween(due.dueOn, today) <= CARD_DUE_GRACE_DAYS;
+}
+
 /** A guard against a window of centuries: no source steps more often than monthly, so this is far beyond any real window. */
 const MAX_STEPS = 1200;
 /** How far back from a renewal date a premium is looked for: ten years of monthly ones, which keeps every date a four-digit year. */
@@ -159,6 +183,18 @@ export function calendarEvents(input: {
       // The renewal date as recorded is shown even once it has passed; a derived premium before today is not.
       if (k === 0 ? on < today || inWindow(on) : on >= today && inWindow(on)) push({ ...origin, day: on, kind: 'policy', renews });
     }
+  }
+
+  // A card's payment due: the latest statement of each card, called out for a week once its day has passed and then no longer shown.
+  const latest = new Map<string, CardDueSource>();
+  for (const source of sources.cardDues) {
+    const held = latest.get(source.id);
+    if (held === undefined || source.statementOn > held.statementOn) latest.set(source.id, source);
+  }
+  for (const source of latest.values()) {
+    if (!visible(source) || source.isArchived) continue;
+    if (!cardDueShown(source, null, today) || (source.dueOn >= today && !inWindow(source.dueOn))) continue;
+    push({ source: { kind: 'card', id: source.id }, memberId: source.memberId, title: source.title, amount: source.amount, kind: 'payment', day: source.dueOn });
   }
 
   const rules = (list: readonly RuleSource[], kind: 'payment' | 'expected', sourceKind: 'recurring_rule' | 'income_rule'): void => {

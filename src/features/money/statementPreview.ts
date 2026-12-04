@@ -60,6 +60,34 @@ export function decisionLabel(decision: Decision, suggestion: boolean, moneyIn =
   }
 }
 
+/** Where a card statement's payment due stands: new and shown, already recorded, recorded but not shown by the Calendar, or not known because the dues recorded could not be read. */
+export type PaymentDueState = 'new' | 'there' | 'not-shown' | 'unknown';
+
+/**
+ * What the preview says of the payment a card statement asks for (docs/design/calendar.md section 9, question 5), in words: the day it is due, the sum, and what the Calendar will do with it. It
+ * says the Calendar will show it only when it will (`cardDueShown`), and to someone who has no Calendar of their own (a contributor) that it is kept for the household's. It is said for every card
+ * statement that prints a due date, whichever way the card closes its month.
+ */
+export function paymentDueWords(
+  due: { readonly dueOn: IsoDate; readonly amountMinor: bigint },
+  state: PaymentDueState,
+  audience: 'calendar' | 'household',
+  format: { readonly amount: (minor: bigint) => string; readonly date: (day: IsoDate) => string },
+): string {
+  const head = `Payment due ${format.date(due.dueOn)}: ${format.amount(due.amountMinor)}.`;
+  const where = audience === 'calendar' ? 'the Calendar' : 'the household’s Calendar';
+  switch (state) {
+    case 'new':
+      return audience === 'calendar' ? `${head} It will be on the Calendar.` : `${head} It is kept for ${where}.`;
+    case 'there':
+      return audience === 'calendar' ? `${head} Already on the Calendar.` : `${head} Already kept for ${where}.`;
+    case 'not-shown':
+      return `${head} The Calendar shows only a card’s latest statement, and for a week after its date, so it will not show this one.`;
+    case 'unknown':
+      return `${head} It is kept with the card.`;
+  }
+}
+
 /** What the preview says of a card statement's figures (card-cycles.md 5), in words. The money, the day and the month are formatted by the caller, as the screen does everywhere. */
 export function cardNoteWords(note: CardNote, format: { readonly amount: (minor: bigint) => string; readonly date: (day: IsoDate) => string; readonly month: (day: IsoDate) => string }): string {
   switch (note.kind) {
