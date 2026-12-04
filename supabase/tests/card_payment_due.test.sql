@@ -5,7 +5,8 @@
 -- What it proves, and what would break silently if a policy stopped covering it:
 --   - the shape: a sum above nothing, a due date no earlier than the statement and no more than sixty days after it, one row per card and statement, the card's own currency, and a card of the
 --     same household;
---   - who reads it (whoever reads the account, in the household, with a second factor) and who writes it (an owner, a partner, a contributor), and that nobody deletes;
+--   - who reads it (whoever reads the account, with a second factor: an owner or a partner the household's cards, a contributor their own, a viewer none) and who writes it (an owner, a
+--     partner, a contributor for their own card), and that nobody deletes;
 --   - that another household reads none of it, writes none into this one, and that the publishable key alone reaches nothing;
 --   - that the audit log has a row for it, and that the demo reset clears it rather than refusing because of it.
 --
@@ -17,7 +18,7 @@ set search_path to extensions, public, pg_catalog;
 
 begin;
 
-select plan(22);
+select plan(24);
 
 -- ============================================================== the fixture
 --
@@ -53,10 +54,11 @@ insert into public.membership (user_account_id, household_id, member_id, role) v
   ('dd000000-0000-4000-8000-0000000000a4', 'ed000000-0000-4000-8000-0000000000f1', 'fd000000-0000-4000-8000-0000000000a4', 'viewer'),
   ('dd000000-0000-4000-8000-0000000000b1', 'ed000000-0000-4000-8000-0000000000f2', 'fd000000-0000-4000-8000-0000000000b1', 'owner');
 
--- R: a card and a savings account; S: a card of its own.
+-- R: the owner's card and the contributor's card; S: a card of its own.
 insert into public.account (id, household_id, member_id, name, type, currency, visibility, created_by) values
   ('ad000000-0000-4000-8000-000000000001', 'ed000000-0000-4000-8000-0000000000f1', 'fd000000-0000-4000-8000-0000000000a1', 'R card',    'card',    'INR', 'household', 'dd000000-0000-4000-8000-0000000000a1'),
-  ('ad000000-0000-4000-8000-000000000002', 'ed000000-0000-4000-8000-0000000000f2', 'fd000000-0000-4000-8000-0000000000b1', 'S card',    'card',    'INR', 'household', 'dd000000-0000-4000-8000-0000000000b1');
+  ('ad000000-0000-4000-8000-000000000002', 'ed000000-0000-4000-8000-0000000000f2', 'fd000000-0000-4000-8000-0000000000b1', 'S card',    'card',    'INR', 'household', 'dd000000-0000-4000-8000-0000000000b1'),
+  ('ad000000-0000-4000-8000-000000000003', 'ed000000-0000-4000-8000-0000000000f1', 'fd000000-0000-4000-8000-0000000000a3', 'Contributor card', 'card', 'INR', 'household', 'dd000000-0000-4000-8000-0000000000a3');
 
 -- One due each, written by the database owner, as an import's batch would write it.
 insert into public.card_payment_due (id, household_id, account_id, statement_on, due_on, amount_minor, currency, created_by) values
@@ -167,31 +169,46 @@ select is(
   'a session with no second factor reads none'
 );
 
--- ============================================== the contributor writes, the viewer only reads (3)
+-- ============================================== the contributor: their own card only (3)
 
 set local request.jwt.claim.sub to 'cd000000-0000-4000-8000-0000000000a3';
 set local request.jwt.claims   to '{"sub":"cd000000-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}';
 
 select lives_ok(
   $q$ insert into public.card_payment_due (household_id, account_id, statement_on, due_on, amount_minor, currency)
-      values ('ed000000-0000-4000-8000-0000000000f1', 'ad000000-0000-4000-8000-000000000001', date '2027-01-14', date '2027-02-01', 5000, 'INR') $q$,
-  'a contributor records one, as a contributor imports a statement'
-);
-
-set local request.jwt.claim.sub to 'cd000000-0000-4000-8000-0000000000a4';
-set local request.jwt.claims   to '{"sub":"cd000000-0000-4000-8000-0000000000a4","role":"authenticated","aal":"aal2"}';
-
-select is(
-  (select count(*)::int from public.card_payment_due),
-  4,
-  'a viewer reads the household''s dues, which are what the Calendar shows'
+      values ('ed000000-0000-4000-8000-0000000000f1', 'ad000000-0000-4000-8000-000000000003', date '2027-01-14', date '2027-02-01', 5000, 'INR') $q$,
+  'a contributor records a due for their own card, as they import its statement'
 );
 
 select throws_ok(
   $q$ insert into public.card_payment_due (household_id, account_id, statement_on, due_on, amount_minor, currency)
       values ('ed000000-0000-4000-8000-0000000000f1', 'ad000000-0000-4000-8000-000000000001', date '2027-02-14', date '2027-03-01', 5000, 'INR') $q$,
   '42501'::char(5), null::text,
-  'but writes none'
+  'and none for the owner''s card, which is not theirs to see'
+);
+
+select is(
+  (select count(*)::int from public.card_payment_due),
+  1,
+  'and reads only the dues of their own card, as they read only their own accounts'
+);
+
+-- ============================================== the viewer reads no account, so no due (2)
+
+set local request.jwt.claim.sub to 'cd000000-0000-4000-8000-0000000000a4';
+set local request.jwt.claims   to '{"sub":"cd000000-0000-4000-8000-0000000000a4","role":"authenticated","aal":"aal2"}';
+
+select is(
+  (select count(*)::int from public.card_payment_due),
+  0,
+  'a viewer reads no account, and so none of its dues'
+);
+
+select throws_ok(
+  $q$ insert into public.card_payment_due (household_id, account_id, statement_on, due_on, amount_minor, currency)
+      values ('ed000000-0000-4000-8000-0000000000f1', 'ad000000-0000-4000-8000-000000000001', date '2027-02-14', date '2027-03-01', 5000, 'INR') $q$,
+  '42501'::char(5), null::text,
+  'and writes none'
 );
 
 -- ============================================== another household (2)
@@ -205,8 +222,9 @@ select is(
   'another household reads its own due and none of this one''s'
 );
 
+with changed as (update public.card_payment_due set amount_minor = 1 where id = 'bd000000-0000-4000-8000-000000000001' returning 1)
 select is(
-  (with changed as (update public.card_payment_due set amount_minor = 1 where id = 'bd000000-0000-4000-8000-000000000001' returning 1) select count(*)::int from changed),
+  (select count(*)::int from changed),
   0,
   'and cannot change one of this one''s: the row is not theirs to see, so there is none to update'
 );
