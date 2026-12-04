@@ -322,7 +322,8 @@ export const ENTITIES: readonly Entity[] = [
       text('note'),
     ],
     // The card whose EMI plans the debt is (card-cycles.md 4a): set by the import from the card's statements, and the account is in no sheet yet.
-    leftOut: ['card_account_id'],
+    // The day of the month the instalment leaves (calendar.md section 9, question 4): read by the Calendar only. A backup comes back without it until the owner decides it should travel.
+    leftOut: ['card_account_id', 'due_day'],
   },
   {
     key: 'insurance_policy',

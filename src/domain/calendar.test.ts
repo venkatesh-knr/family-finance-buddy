@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../lib/money.ts';
 import type { IsoDate } from '../lib/dates.ts';
-import { calendarEvents, cardDueShown, type CalendarEvent, type CalendarSources, type CardDueSource, type FixedIncomeSource, type PolicySource, type RuleSource } from './calendar.ts';
+import { calendarEvents, cardDueShown, type CalendarEvent, type CalendarSources, type CardDueSource, type FixedIncomeSource, type LoanSource, type PolicySource, type RuleSource } from './calendar.ts';
 import type { FixedIncomePosition } from './fixed-income.ts';
 
 /**
@@ -12,7 +12,7 @@ const inr = (minor: number) => money(BigInt(minor), 'INR');
 const usd = (minor: number) => money(BigInt(minor), 'USD');
 const day = (value: string) => value as IsoDate;
 
-const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [] };
+const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [] };
 const viewer = { memberId: 'me' };
 
 const deposit = (over: Partial<FixedIncomePosition> = {}): FixedIncomePosition => ({
@@ -92,6 +92,18 @@ const cardDue = (over: Partial<CardDueSource> = {}): CardDueSource => ({
   statementOn: day('2026-11-17'),
   dueOn: day('2026-12-05'),
   amount: inr(2_864_000),
+  ...over,
+});
+
+const loan = (over: Partial<LoanSource> = {}): LoanSource => ({
+  id: 'l1',
+  title: 'Home loan',
+  memberId: 'me',
+  visibility: 'household',
+  amount: inr(4_500_000),
+  cadence: 'monthly',
+  dueDay: 5,
+  isClosed: false,
   ...over,
 });
 
@@ -418,5 +430,60 @@ describe('whether the calendar shows a card’s due (the import says so before i
       const events = read({ cardDues: [cardDue()] }, today, today, '2027-03-31');
       expect(events.length > 0, `on ${today}`).toBe(cardDueShown({ statementOn: day('2026-11-17'), dueOn: day('2026-12-05') }, null, day(today)));
     }
+  });
+});
+
+describe('a loan’s due day (calendar.md section 9, question 4)', () => {
+  const monthly = (over: Partial<LoanSource> = {}, today = '2026-11-29', to = '2027-02-28') => read({ loans: [loan(over)] }, today, today, to);
+
+  it('is an event on its day of each month ahead, with the instalment in the loan’s own currency and no overdue', () => {
+    const events = monthly();
+    expect(events.map((event) => event.day)).toEqual(['2026-12-05', '2027-01-05', '2027-02-05']);
+    expect(events[0]).toMatchObject({ kind: 'payment', title: 'Home loan', overdue: false, daysAway: 6, source: { kind: 'loan', id: 'l1' } });
+    expect(events[0]?.amount).toEqual(inr(4_500_000));
+  });
+
+  it('is today’s own if today is the day, and shows no day of this month that has already gone by', () => {
+    expect(monthly({ dueDay: 29 }).map((event) => event.day)[0]).toBe('2026-11-29');
+    expect(monthly({ dueDay: 28 }).map((event) => event.day)[0]).toBe('2026-12-28');
+  });
+
+  it('falls on the last day of a month too short for it', () => {
+    expect(monthly({ dueDay: 31 }).map((event) => event.day)).toEqual(['2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28']);
+    expect(monthly({ dueDay: 30 }, '2028-02-01', '2028-03-31').map((event) => event.day)).toEqual(['2028-02-29', '2028-03-30']);
+  });
+
+  it('keeps an event inside the window only', () => {
+    expect(read({ loans: [loan()] }, '2026-11-29', '2027-01-01', '2027-01-31').map((event) => event.day)).toEqual(['2027-01-05']);
+  });
+
+  it('has no amount where the loan has no instalment, and is still an event', () => {
+    const events = monthly({ amount: null });
+    expect(events).toHaveLength(3);
+    expect(events[0]?.amount).toBeNull();
+  });
+
+  it('CAL-I3 — has no event for a loan with no due day, and none for one paid by any cadence but monthly, whose month is not recorded', () => {
+    expect(monthly({ dueDay: null })).toEqual([]);
+    for (const cadence of ['quarterly', 'half_yearly', 'yearly'] as const) expect(monthly({ cadence })).toEqual([]);
+  });
+
+  it('CAL-I3 — has no event for a day outside 1 to 31, which is not guessed at', () => {
+    expect(monthly({ dueDay: 0 })).toEqual([]);
+    expect(monthly({ dueDay: 32 })).toEqual([]);
+    expect(monthly({ dueDay: 5.5 })).toEqual([]);
+  });
+
+  it('CAL-I6 — has no event for a closed loan', () => {
+    expect(monthly({ isClosed: true })).toEqual([]);
+  });
+
+  it('CAL-I4 — is the viewer’s to see only if the loan is: another member’s personal loan is left out', () => {
+    expect(monthly({ memberId: 'other', visibility: 'personal' })).toEqual([]);
+    expect(monthly({ memberId: 'other', visibility: 'household' })).toHaveLength(3);
+  });
+
+  it('CAL-I1 — is derived: moving the due day moves the event, and nothing is kept', () => {
+    expect(monthly({ dueDay: 12 })[0]?.day).toBe('2026-12-12');
   });
 });

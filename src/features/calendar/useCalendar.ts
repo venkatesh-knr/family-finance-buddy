@@ -15,7 +15,7 @@ import { listHoldings } from '../../repo/holdings.ts';
 import { listIncomeRules } from '../../repo/incomeRules.ts';
 import { listPlan } from '../../repo/planning.ts';
 import { listRules } from '../../repo/recurring.ts';
-import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Member, RecurringRule } from '../../repo/types.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, Member, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources } from './calendarSources.ts';
 
@@ -35,9 +35,9 @@ export interface CalendarData {
 }
 
 /** Every kind of record the calendar reads, in words. */
-export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments'];
+export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments', 'loans'];
 
-const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [] };
+const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [] };
 
 export function useCalendar(householdId: string | null): CalendarData {
   const [today] = useState(() => istCalendarDate(new Date()));
@@ -51,6 +51,7 @@ export function useCalendar(householdId: string | null): CalendarData {
   const [incomeRules, setIncomeRules] = useState<readonly IncomeRule[]>([]);
   const [accounts, setAccounts] = useState<readonly Account[]>([]);
   const [cardDues, setCardDues] = useState<readonly CardPaymentDue[]>([]);
+  const [liabilities, setLiabilities] = useState<readonly Liability[]>([]);
   const [unread, setUnread] = useState<readonly string[]>([]);
   const [viewerKnown, setViewerKnown] = useState(false);
   // A read that answers after a newer one was asked for is not shown: the household may have changed in between.
@@ -87,12 +88,14 @@ export function useCalendar(householdId: string | null): CalendarData {
     }
     if (planRead.status === 'fulfilled') {
       setPolicies(planRead.value.policies);
+      setLiabilities(planRead.value.liabilities);
       // The plan carries the viewer too; the holdings read is the one preferred, and this is what there is when it failed.
       setViewerMemberId((was) => was ?? planRead.value.viewer.memberId);
       setMembers((was) => (was.length > 0 ? was : planRead.value.members));
     } else {
       setPolicies([]);
-      missed.push('policies');
+      setLiabilities([]);
+      missed.push('policies', 'loans');
     }
     if (rulesRead.status === 'fulfilled') setExpenseRules(rulesRead.value);
     else {
@@ -129,8 +132,8 @@ export function useCalendar(householdId: string | null): CalendarData {
   const sources = useMemo<CalendarSources>(() => {
     if (loading || !viewerKnown) return EMPTY;
     const paidOut = paidOutHoldings(fixedIncome.terms, fixedIncome.renewals, today);
-    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules, accounts, cardDues });
-  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, accounts, cardDues, today]);
+    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules, accounts, cardDues, liabilities });
+  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, accounts, cardDues, liabilities, today]);
 
   const bondIds = useMemo(() => new Set(fixedIncome.terms.filter((terms) => terms.kind === 'bond').map((terms) => terms.holdingId)), [fixedIncome]);
 

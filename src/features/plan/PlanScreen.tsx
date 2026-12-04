@@ -10,7 +10,7 @@
  */
 
 import { Select } from '../../ui/Select.tsx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exactMoney, formatMoney, money, parseAmountToMinor, type Money } from '../../lib/money.ts';
 import { convert } from '../../domain/fx.ts';
 import { listRates, type FxRate } from '../../repo/rates.ts';
@@ -39,6 +39,8 @@ import { useAccountChoices } from '../holdings/useAccountChoices.ts';
 import { DraftNumber } from './DraftNumber.tsx';
 import { FireIncome } from './FireIncome.tsx';
 import { FireReadout } from './FireReadout.tsx';
+import { LoanDueDay } from './LoanDueDay.tsx';
+import { parseDueDay } from './loanDueDay.ts';
 import { LoanPayments } from './LoanPayments.tsx';
 import { useLoanPaymentList } from './useLoanPaymentList.ts';
 import { usePlan, type CategoryPlan } from './usePlan.ts';
@@ -911,11 +913,19 @@ function Commitments({
   const householdId = listing?.household.id ?? null;
   const paymentList = useLoanPaymentList(householdId);
   const accountList = useAccountChoices(householdId);
+  // A row of the Calendar opens the loans (`#/fire?section=loans`): the card is open and in view. Read once, as the screen opens.
+  const [wanted] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('section') === 'loans');
+  const here = useRef<HTMLDivElement>(null);
+  const ready = listing !== null;
+  useEffect(() => {
+    if (wanted && ready) here.current?.scrollIntoView({ block: 'start' });
+  }, [wanted, ready]);
   if (listing === null) return null;
 
   const count = listing.liabilities.length + listing.policies.length;
 
   return (
+    <div ref={here} id="loans-and-policies" style={{ scrollMarginTop: '1rem' }}>
     <Card
       title="Loans and policies"
       aside={
@@ -929,7 +939,7 @@ function Commitments({
       collapsible
       // Folded, like the other planning cards (item 7 of the mock-vs-build review). These are set once a year and
       // read rarely.
-      defaultOpen={false}
+      defaultOpen={wanted}
       summary={count === 0 ? 'None yet.' : `${String(count)} recorded.`}
     >
 
@@ -949,6 +959,7 @@ function Commitments({
               privacy={privacy}
               owed={liability.cardAccountId !== undefined && liability.cardAccountId !== null ? (liability.outstanding === null ? 'from its card’s statements' : `${formatMoney(liability.outstanding, { privacy })} owed`) : undefined}
             >
+              <LoanDueDay liability={liability} editable={editable} onChanged={plan.reload} />
               <LoanPayments
                 liability={liability}
                 householdId={listing.household.id}
@@ -978,6 +989,7 @@ function Commitments({
 
       {editable && <NewCommitment plan={plan} />}
     </Card>
+    </div>
   );
 }
 
@@ -1030,6 +1042,7 @@ function NewCommitment({ plan }: { plan: ReturnType<typeof usePlan> }) {
   const [kind, setKind] = useState<string>('home_loan');
   const [amount, setAmount] = useState('');
   const [cadence, setCadence] = useState<CommitmentCadence>('yearly');
+  const [dueDay, setDueDay] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1049,6 +1062,13 @@ function NewCommitment({ plan }: { plan: ReturnType<typeof usePlan> }) {
         return;
       }
 
+      // The day is read before anything is written, so a day that is wrong is said, and the loan is not added without it.
+      const day = cadence === 'monthly' ? parseDueDay(dueDay) : ({ ok: true, day: null } as const);
+      if (!day.ok) {
+        setProblem(day.problem);
+        return;
+      }
+
       setBusy(true);
       try {
         const common = {
@@ -1060,16 +1080,18 @@ function NewCommitment({ plan }: { plan: ReturnType<typeof usePlan> }) {
           ...common,
           kind: kind as LiabilityKind,
           instalment: money(minor, listing.household.baseCurrency),
+          dueDay: day.day,
         });
         setName('');
         setAmount('');
+        setDueDay('');
       } catch (error) {
         setProblem(error instanceof Error ? error.message : 'Could not add that.');
       } finally {
         setBusy(false);
       }
     },
-    [amount, cadence, kind, listing, name, plan],
+    [amount, cadence, dueDay, kind, listing, name, plan],
   );
 
   return (
@@ -1120,6 +1142,21 @@ function NewCommitment({ plan }: { plan: ReturnType<typeof usePlan> }) {
               {option.replace(/_/g, ' ')}
             </option>
           ))}</Select>
+
+      {cadence === 'monthly' && (
+        <div className="w-full sm:w-[130px] sm:shrink-0">
+          <Field
+            label="Day of the month"
+            numeric
+            inputMode="numeric"
+            placeholder="5"
+            value={dueDay}
+            onChange={(event) => {
+              setDueDay(event.target.value);
+            }}
+          />
+        </div>
+      )}
 
       <Button type="submit" disabled={busy || name.trim() === '' || amount.trim() === ''}>
         Add a loan

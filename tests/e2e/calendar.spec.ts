@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { testName } from './created.ts';
+import { chooseHousehold, resetHousehold, testHouseholdName, testName } from './created.ts';
+import { choose } from './fields.ts';
 
 /**
  * Calendar: what falls due, and when (docs/design/calendar.md; docs/design/vibrant-canvas.html, Calendar to CalendarLargeText).
@@ -343,4 +344,67 @@ test('a card’s payment due is on the agenda with its sum, says Check: for a we
 
   await soon.click();
   await expect(page).toHaveURL((address) => /accounts/.test(address.hash));
+});
+
+const LOAN = testName('calendar-loan');
+
+test('a monthly loan’s due day is set on the loan, refused when it is not a day, changed, and is on the agenda with its instalment', async ({ page }) => {
+  test.setTimeout(120_000);
+  const first = istDay(1);
+  const later = ruleDay();
+  const firstDay = Number(first.slice(8));
+  // The form's day and the changed day are both within the next week, and neither is past the 28th, so no short month moves it.
+  test.skip(firstDay > 28, 'tomorrow is past the 28th, which a short month would move');
+
+  await page.goto('/#fire');
+  await expect(page.getByText('Financial independence', { exact: true })).toBeVisible({ timeout: 20_000 });
+  const toggle = page.getByRole('button', { name: /^Loans and policies/ }).first();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByLabel('Name', { exact: true }).last().fill(LOAN);
+  await page.getByLabel('Amount', { exact: true }).last().fill('32000');
+  // The day is asked only of a monthly loan.
+  await expect(page.getByLabel('Day of the month')).toHaveCount(0);
+  await choose(page, 'Every', 'monthly');
+  await page.getByLabel('Day of the month').fill('32');
+  await page.getByRole('button', { name: 'Add a loan' }).click();
+  await expect(page.getByText('The day is a whole day of the month, 1 to 31, or left empty.')).toBeVisible();
+  await page.getByLabel('Day of the month').fill(String(firstDay));
+  await page.getByRole('button', { name: 'Add a loan' }).click();
+
+  const row = page.locator('li', { hasText: LOAN });
+  const words = row.getByTestId('loan-due-day');
+  await expect(words).toContainText(`Leaves on the`, { timeout: 20_000 });
+  await expect(words).toContainText(/of each month/);
+
+  await row.getByRole('button', { name: 'Change the day' }).click();
+  await row.getByLabel('Day of the month').fill('0');
+  await row.getByRole('button', { name: 'Save the day' }).click();
+  await expect(row.getByText('The day is a whole day of the month, 1 to 31, or left empty.')).toBeVisible();
+  await row.getByLabel('Day of the month').fill(String(Number(later.day.slice(8))));
+  await row.getByRole('button', { name: 'Save the day' }).click();
+  await expect(row.getByRole('button', { name: 'Change the day' })).toBeVisible({ timeout: 20_000 });
+
+  await openCalendar(page);
+  await page.getByRole('group', { name: 'Whose events' }).getByRole('button', { name: 'Household' }).click();
+  const loan = rowOf(page, LOAN);
+  await expect(loan.first()).toBeVisible({ timeout: 20_000 });
+  await expect(loan.first()).toContainText('Payment due');
+  await expect(loan.first()).toContainText('₹32,000.00');
+  await expect(loan.first()).toContainText(`in ${String(later.offset)} days`);
+
+  // The row opens the plan with the loans open, and the loan in view.
+  await loan.first().click();
+  await expect(page.getByRole('button', { name: /^Loans and policies/ }).first()).toHaveAttribute('aria-expanded', 'true', { timeout: 20_000 });
+  await expect(page.locator('li', { hasText: LOAN })).toBeInViewport({ timeout: 20_000 });
+});
+
+// A loan cannot be deleted, and one with no balance recorded marks the Overview's net worth and adds to the year's spending, which the specs that read them after this one would find.
+// So the household goes back to the seed, as the teardown does at the end of the run (as loan-payment.spec does). Without a household of its own there is nothing it may reset.
+test('the loan it made is cleared, so what the other specs read is the seed’s', async ({ page }) => {
+  test.setTimeout(180_000);
+  const dedicated = testHouseholdName();
+  test.skip(dedicated === null, 'there is no household of its own to reset');
+  if (dedicated === null) return;
+  await chooseHousehold(page, dedicated);
+  await resetHousehold(page);
 });

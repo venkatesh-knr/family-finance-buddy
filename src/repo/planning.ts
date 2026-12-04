@@ -45,9 +45,16 @@ const CAN_PLAN: readonly string[] = ['owner', 'partner'];
 const CATEGORY_COLUMNS = 'id, name, nature, parent_id, is_essential, sort_order, status';
 const BUDGET_COLUMNS = 'id, category_id, fy, cadence, period, planned_minor::text, currency, member_id';
 const LIABILITY_COLUMNS =
-  'id, name, kind, instalment_minor::text, currency, cadence, member_id, status, outstanding_minor::text, outstanding_as_of, card_account_id';
+  'id, name, kind, instalment_minor::text, currency, cadence, member_id, status, outstanding_minor::text, outstanding_as_of, card_account_id, due_day';
 const POLICY_COLUMNS =
   'id, name, kind, premium_minor::text, currency, cadence, member_id, status, insurer, policy_last4, cover_minor::text, started_on, premiums_end_on, lapsed_at, renewal_on, note, linked_holding_id';
+
+/** The day of the month a loan's instalment leaves: a whole number from 1 to 31, or null. */
+function dueDayOf(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > 31) throw new Error('liability.due_day is not a day of a month');
+  return raw;
+}
 
 /**
  * What is still owed, or null.
@@ -212,6 +219,7 @@ export async function listPlan(options: {
       outstanding: outstandingOf(row, requireString(row['currency'], 'liability.currency')),
       outstandingAsOf: optionalString(row['outstanding_as_of'], 'liability.outstanding_as_of') as IsoDate | null,
       cardAccountId: optionalString(row['card_account_id'], 'liability.card_account_id'),
+      dueDay: dueDayOf(row['due_day']),
     };
   });
 
@@ -448,6 +456,8 @@ export async function addLiability(input: {
   kind: LiabilityKind;
   instalment: Money;
   cadence: CommitmentCadence;
+  /** The day of the month the instalment leaves, 1 to 31; none where not given. */
+  dueDay?: number | null;
 }): Promise<void> {
   const client = supabase();
   const result = await client.from('liability').insert({
@@ -457,8 +467,17 @@ export async function addLiability(input: {
     instalment_minor: input.instalment.minor.toString(),
     currency: input.instalment.currency,
     cadence: input.cadence,
+    due_day: input.dueDay ?? null,
   });
   if (result.error !== null) throw asRepositoryError(result.error);
+}
+
+/** Set the day of the month a loan's instalment leaves, or clear it with null. A day outside 1 to 31 is refused by the column. */
+export async function setLiabilityDueDay(input: { id: Uuid; dueDay: number | null }): Promise<void> {
+  const client = supabase();
+  const result = await client.from('liability').update({ due_day: input.dueDay }).eq('id', input.id).select('id');
+  if (result.error !== null) throw asRepositoryError(result.error);
+  if ((result.data ?? []).length === 0) throw new Error('Only an owner or a partner can change a loan.');
 }
 
 /** What a policy form can say beyond its name, kind and premium: every column the table has. */
