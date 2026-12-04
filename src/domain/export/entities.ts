@@ -447,6 +447,8 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Step 6e, a stated spend (docs/design/spending-capture.md section 11). A person’s stated total for an ended month, read by an owner or a partner only (SC-I19). Its sheet is decided with the screen that states it.',
   close_without_card:
     'A month an owner or a partner closed without a statement-date card’s statement (docs/design/card-cycles.md section 2.4, CY-I14). A choice about the close, voided when the statement arrives, and no record of a person’s own: the month card says it in words. Read by an owner and a partner only.',
+  card_payment_due:
+    'The payment a card statement asks for and the day it is due (docs/design/calendar.md section 9, question 5). Written by the statement import and never typed, and read as the account it names is. A stated fact for the Calendar; the next statement states the next one, so a backup has no use for it.',
 };
 
 /**

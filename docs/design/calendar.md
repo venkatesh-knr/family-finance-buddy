@@ -107,6 +107,18 @@ No push reminders; no email; no calendar file for another app (an `.ics` subscri
 
 Consequences for the sections above: the first version's inputs are the rows of section 2 marked *yes*, with a policy’s premium and renewal as one event (question 8); a card’s due, a loan’s due day, advance tax and the other schemes are later slices, each when its date is recorded (questions 4 to 7); the Overview’s *Coming up* is part of the screen slice (question 1); a day’s amounts have no total (question 10), which replaces the wording of section 6 and of question 10 above where they offered one.
 
+### Slice 4, a card's payment due (4 December 2026)
+
+Built as two parts, because the first needs a migration that only the maintainer applies (`supabase db push`; merging does not).
+
+**4a, for review, not applied** (`20261204120000_card_payment_due.sql`, `supabase/tests/card_payment_due.test.sql`, `src/domain/statement/cardDue.ts`). The statement's payment due date is read by the importer (`paymentDueDate`) and was never kept. It is not a column on `account_balance` as the first reading of question 5 suggested: a balance is recorded only for a statement dated on a month end (or, for a statement-date card, on its date), so a month-end card's mid-month statement, which is the usual card, records no balance and has no row to carry a date. The table is `card_payment_due`, one row per card and statement date: the statement's date, the due date, the sum due and the batch. Read as the account it names is, written by an owner, a partner and a contributor, never deleted, audited, cleared by the demo reset. `cardPaymentDue(statement)` gives it from a parsed statement, and gives nothing (CAL-I3) where the statement prints no due date, a due date before its own date or more than sixty days after it, a problem, or a card in credit.
+
+**4b, after the migration is applied:** the importer writes it (a statement with nothing else new is still read for it, so a statement imported before this slice can be imported again to give its date), the repository reads the latest row of each card, `calendarEvents` takes a *card* source, and the agenda shows *Payment due* with the card's own sum. Its date is the latest statement's, as the owner said; a later statement supersedes an earlier.
+
+**Decided by the maintainer, 4 December 2026:** a card's due that has passed says *Check:* and how long ago for **seven days, and is then no longer shown**. A statement is the only thing that says the bill was paid, so staying overdue until the next statement would call out a bill that was paid on time for a month. The other overdue rules (section 7) are unchanged.
+
+**Proposed, not decided: a done mark.** The maintainer asked (4 December 2026) whether an event can be marked done. It cannot, by design (section 1: an event has no state of its own and ends when its source moves on). A done mark would be a stored fact about one occurrence of a rule or a due (its source and its date), which is the one thing CAL-I1 says is not stored, and it needs a table of its own, its policies and its test. It would also let a paid card bill stop calling for a check. Not built; the owner decides whether the calendar becomes something a person ticks, and for which kinds.
+
 ## 10. The order of the work
 
 1. **This document**, with the owner's answers.
