@@ -186,7 +186,7 @@ export function sourceScreen(event: Pick<CalendarEvent, 'source'>): { readonly s
     case 'card':
       return { screen: 'accounts', filters: {} };
     case 'loan':
-      return { screen: 'fire', filters: {} };
+      return { screen: 'fire', filters: { section: 'loans' } };
   }
 }
 

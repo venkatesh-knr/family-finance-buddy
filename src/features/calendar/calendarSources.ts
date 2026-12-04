@@ -9,8 +9,8 @@
  * paid out is the Holdings screen's own list (`paidOutHoldings`), so the two cannot disagree on which have.
  */
 
-import type { CalendarSources, CardDueSource, FixedIncomeSource, PolicySource, RuleSource } from '../../domain/calendar.ts';
-import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
+import type { CalendarSources, CardDueSource, FixedIncomeSource, LoanSource, PolicySource, RuleSource } from '../../domain/calendar.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, RecurringRule } from '../../repo/types.ts';
 import { buildPosition } from '../holdings/fixedIncomeRows.ts';
 
 export interface CalendarRecords {
@@ -25,6 +25,8 @@ export interface CalendarRecords {
   /** The accounts the viewer can read, which name a card; a due whose card is not among them is not shown (CAL-I4). */
   readonly accounts: readonly Account[];
   readonly cardDues: readonly CardPaymentDue[];
+  /** The loans the viewer can read, as the Plan reads them. */
+  readonly liabilities: readonly Liability[];
 }
 
 /** A card as the household names it: "HDFC Regalia ••1188", with the last four said once. */
@@ -86,5 +88,12 @@ export function calendarSources(records: CalendarRecords): CalendarSources {
     return [{ id: card.id, title: cardTitle(card), memberId: card.memberId, visibility: 'household', isArchived: card.isArchived, statementOn: due.statementOn, dueOn: due.dueOn, amount: due.amount }];
   });
 
-  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues, loans: [] };
+  const loans = records.liabilities.flatMap((loan): LoanSource[] => {
+    // A card's EMI debt is the card's: its date is the statement's due, and it has no day of its own.
+    if (loan.cardAccountId !== undefined && loan.cardAccountId !== null) return [];
+    // A loan has no private form: the household's, whichever member it names.
+    return [{ id: loan.id, title: loan.name, memberId: loan.memberId, visibility: 'household', amount: loan.instalment, cadence: loan.cadence, dueDay: loan.dueDay ?? null, isClosed: loan.isClosed }];
+  });
+
+  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues, loans };
 }

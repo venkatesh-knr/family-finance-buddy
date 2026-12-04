@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarEvents } from '../../domain/calendar.ts';
 import { money } from '../../lib/money.ts';
-import type { Account, CardPaymentDue, DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, RecurringRule } from '../../repo/types.ts';
+import type { Account, CardPaymentDue, DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, Liability, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources, type CalendarRecords } from './calendarSources.ts';
 
@@ -81,6 +81,7 @@ const records = (over: Partial<CalendarRecords> = {}): CalendarRecords => ({
   incomeRules: [] as IncomeRule[],
   accounts: [],
   cardDues: [],
+  liabilities: [],
   ...over,
 });
 
@@ -174,5 +175,29 @@ describe('a card’s payment due, from the statements the repository returns', (
       ['HDFC Regalia ••1188', '2026-12-05'],
       ['Axis Magnus ••4321', '2026-12-09'],
     ]);
+  });
+});
+
+describe('a loan’s due day, from the loans the repository returns', () => {
+  const loan = (over: Partial<Liability> = {}): Liability =>
+    ({ id: 'l1', name: 'Home loan', kind: 'home_loan', currency: 'INR', instalment: money(4_500_000n, 'INR'), cadence: 'monthly', memberId: 'm1', isClosed: false, outstanding: null, outstandingAsOf: null, dueDay: 5, ...over }) as Liability;
+
+  it('gives a monthly loan with a day an event on it each month, in the loan’s own currency', () => {
+    const list = events(records({ liabilities: [loan()] }));
+    expect(list.slice(0, 2).map((event) => event.day)).toEqual(['2026-12-05', '2027-01-05']);
+    expect(list[0]).toMatchObject({ kind: 'payment', title: 'Home loan', memberId: 'm1', source: { kind: 'loan', id: 'l1' } });
+    expect(list[0]?.amount).toEqual(money(4_500_000n, 'INR'));
+  });
+
+  it('CAL-I3 — has none for a loan with no day, which is not guessed', () => {
+    expect(events(records({ liabilities: [loan({ dueDay: null })] }))).toEqual([]);
+  });
+
+  it('CAL-I6 — has none for a closed loan', () => {
+    expect(events(records({ liabilities: [loan({ isClosed: true })] }))).toEqual([]);
+  });
+
+  it('has none for a card’s EMI debt, whose date is its statement’s due', () => {
+    expect(events(records({ liabilities: [loan({ cardAccountId: 'c1' })] }))).toEqual([]);
   });
 });

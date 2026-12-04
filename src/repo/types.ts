@@ -704,6 +704,8 @@ export interface Liability {
   readonly outstandingAsOf: IsoDate | null;
   /** The card whose EMI plans this debt is, when it is one: its outstanding follows that card's statements and is not typed, and no payment is typed against it (card-cycles.md 4a, CY-I17). */
   readonly cardAccountId?: Uuid | null;
+  /** The day of the month the instalment leaves, 1 to 31; null where nobody has said. The Calendar reads it for a monthly loan only. */
+  readonly dueDay?: number | null;
 }
 
 export type PolicyKind =
