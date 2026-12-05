@@ -1516,6 +1516,7 @@
     inline-size: 1.5px;
   }
 
+  /* The divider's colours are the brand's own (docs/brand/README.md, the lockup files), not the theme's tokens; the logo sits on the theme. */
   .logo-linen .app-logo-divider {
     background: #F6F2E4;
     opacity: 0.55;
