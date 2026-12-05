@@ -392,7 +392,7 @@ A switch leaves months already closed as they were:
 - an `account.cycle_from` month, the first month a card is on its statement date, null for every
   month; the months before it are read by the month-end rule;
 - a trigger that sets it to the month after the card's latest month-end due when the card is
-  switched, refuses an earlier month and lets a later one stand, and refuses to edit it otherwise;
+  switched, refuses any other month (a later one was allowed until 5 December 2026: the owner dropped it, question 11), and refuses to edit it otherwise;
 - switching back allowed only while no due is dated in or after `cycle_from` (any due, for a card
   with no `cycle_from`); it clears `cycle_from`;
 - the first statement window opening from the later of its previous-balance date and the
@@ -863,11 +863,11 @@ Each slice is vertical, has its tests first for anything numeric, and its own pu
 
 **Raised by the review of 27 November 2026, for the owner (§6.1):**
 
-11. **A later first month.** The database lets a switch ask for a first month later than the month after the last month-end due, leaving the months between at month end; no screen asks for one. Keep it, or always start at the month after the last close?
+11. **A later first month.** The database lets a switch ask for a first month later than the month after the last month-end due, leaving the months between at month end; no screen asks for one. Keep it, or always start at the month after the last close? **Answered by the owner, 5 December 2026: always the month after the last close** (the recommendation). A switch asking for any other month is refused (`20261205140000_card_cycle_first_month.sql`, for review).
 12. **A statement dated on a month's last day.** A due dated on the last day of a month counts as that month being closed at month end, whatever its source, so a card billed on the 31st is closed by its statement. Confirm. **Answered by the owner, 5 December 2026: yes.**
-13. **Who may switch.** The guard is security definer so that a contributor switching their own card is held to the same rule without being able to read every due. Confirm.
+13. **Who may switch.** The guard is security definer so that a contributor switching their own card is held to the same rule without being able to read every due. Confirm. **Answered by the owner, 5 December 2026: confirmed**, a contributor switching their own card is held to the same rule as an owner, and the guard stays internal.
 14. **A statement beside a typed month-end due.** If a statement dated on a month's last day is imported for a month already closed by a typed due of a different amount, the close prefers the statement and the month's figure changes (a rule older than this slice: a statement beats a typed due on the same day). Should an import refuse, or warn on, a statement that would change a month closed before the switch? **Answered by the owner, 5 December 2026: warn, and the person decides** whether the statement is imported or left out (not yet built).
-15. **The sentences that say "every month"** (above): their replacement is part of the screens slice and a proposed departure there.
+15. **The sentences that say "every month"** (above): their replacement is part of the screens slice and a proposed departure there. **Answered by the owner, 5 December 2026: the replacement wording stands** (the recommendation); the departure is `decided` in `conformance.md`.
 
 ## Invariants
 

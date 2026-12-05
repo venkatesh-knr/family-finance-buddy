@@ -31,6 +31,9 @@ import { chooseHousehold, resetHousehold, testHouseholdName } from './created.ts
 const STATE = 'tests/e2e/.auth/user.json';
 
 setup('authenticate', async ({ page }) => {
+  // Signing in and then resetting the household, which reseeds it in the database: the reset alone has taken 25 to 31 seconds, so the default 30 failed runs before any spec started.
+  setup.setTimeout(180_000);
+
   const email = process.env['E2E_EMAIL'];
   const password = process.env['E2E_PASSWORD'];
   const secret = process.env['E2E_TOTP_SECRET'];

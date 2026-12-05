@@ -93,18 +93,19 @@ select is(
 
 select throws_ok(
   $q$ update public.account set cycle_ends = 'statement', cycle_from = '2026-10-01' where id = 'a9000000-0000-4000-8000-00000000000c' $q$,
-  '23514'::char(5), 'The months up to October 2026 were closed at month end and stay as they were, so the statement date can start from November 2026 at the earliest.',
+  '23514'::char(5), 'The months up to October 2026 were closed at month end and stay as they were, so the statement date starts from November 2026 and no other month.',
   'CY-I18 — and it cannot be asked to start earlier than that: October was closed'
 );
 
-select lives_ok(
+select throws_ok(
   $q$ update public.account set cycle_ends = 'statement', cycle_from = '2026-12-01' where id = 'a9000000-0000-4000-8000-00000000000c' $q$,
-  'CY-I18 — it can be asked to start later, leaving November closed at month end too'
+  '23514'::char(5), 'The months up to October 2026 were closed at month end and stay as they were, so the statement date starts from November 2026 and no other month.',
+  'CY-I18 — nor to start later: the first month is always the month after the last close (the owner, 5 December 2026)'
 );
 select is(
-  (select cycle_from from public.account where id = 'a9000000-0000-4000-8000-00000000000c'),
-  '2026-12-01'::date,
-  'and the month asked for is the month kept'
+  (select cycle_ends from public.account where id = 'a9000000-0000-4000-8000-00000000000c'),
+  'month_end',
+  'and the refused switch leaves the card at month end'
 );
 
 select throws_ok(
