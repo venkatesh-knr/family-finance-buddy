@@ -415,7 +415,7 @@ export function rowKey(prefix: string, n: number): string {
 /** How to fill, as lines of the sheet, from the sample's own words. */
 export function howToFill(meta: TemplateMeta): readonly { readonly text: string; readonly style: 'title' | 'sub' | 'plain' | 'head' | 'muted' }[] {
   return [
-    { text: 'Family Finance Buddy · add your data', style: 'title' },
+    { text: 'famfinast · add your data', style: 'title' },
     { text: `${meta.householdName} · template made on ${meta.madeOn}`, style: 'sub' },
     { text: '', style: 'plain' },
     { text: '1. Fill the sheets you need and leave the rest empty. Every sheet is optional.', style: 'plain' },

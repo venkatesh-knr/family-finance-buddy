@@ -183,10 +183,14 @@ export async function beginTotpEnrolment(): Promise<TotpEnrolment> {
     const { data, error } = await client.auth.mfa.enroll({
       factorType: 'totp',
       // What the authenticator app shows beside the code.
-      // In full, like everywhere else a person reads it. An authenticator
+      // The app's name, like everywhere else a person reads it. An authenticator
       // app lists this beside the code, and a name nobody recognises is a
       // name nobody dares delete when they are tidying up.
-      issuer: 'Family Finance Buddy',
+      // It is only the label in the otpauth link. A code is checked against the
+      // secret and the factor id, so an authenticator enrolled under the old
+      // name ("Family Finance Buddy") keeps working. Only new enrolments carry
+      // the new label; an old entry can be renamed in the person's own app.
+      issuer: 'famfinast',
     });
     if (error !== null) throw describeAuthError('starting enrolment', error);
 

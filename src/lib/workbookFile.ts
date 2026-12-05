@@ -17,7 +17,7 @@ const SAMPLE_TAB = 'FFC9971C';
 export async function writeWorkbookFile(sheets: readonly SheetModel[], options: { readonly sample: boolean }): Promise<Uint8Array> {
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
-  book.creator = 'Family Finance Buddy';
+  book.creator = 'famfinast';
 
   for (const sheet of sheets) {
     const tab = sheet.entity === null ? (options.sample ? SAMPLE_TAB : undefined) : sheet.readOnly ? READ_ONLY_TAB : undefined;

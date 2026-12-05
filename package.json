@@ -1,9 +1,9 @@
 {
-  "name": "family-finance-buddy",
+  "name": "famfinast",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Family Finance Buddy — a household finance app for an Indian family. Static SPA on GitHub Pages, talking directly to Supabase.",
+  "description": "famfinast — a household finance app for an Indian family. Static SPA on GitHub Pages, talking directly to Supabase.",
   "engines": {
     "node": ">=22"
   },

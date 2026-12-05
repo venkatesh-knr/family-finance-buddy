@@ -1,4 +1,4 @@
-# Family Finance Buddy
+# famfinast
 
 A family finance app for an Indian household — expenses, investments across nine asset
 classes, property, insurance, liabilities, FIRE targets, and Indian + US taxes.
@@ -8,6 +8,7 @@ layer, so the architecture is proven end to end before any of it is built out.
 
 - `docs/blueprint.md` — the full nineteen-section specification
 - `docs/tokens.md` — the design system
+- `docs/brand/` — the name and the logo: the mark, the wordmark, the icons, and the rules for using them
 - `CLAUDE.md` — the invariants, which are not negotiable without a conversation
 
 ---

@@ -14,6 +14,12 @@
  * with that work, not smuggled in behind an install prompt.
  */
 
+// The version of this file. It caches nothing, so there is no cache to bump; it is the bytes of this file that make a browser fetch it afresh and
+// reinstall, which is how an installed copy picks up a new manifest and its icons. Change it when the manifest or the icons change.
+// 2026-12-05: famfinast, and its icons.
+const VERSION = '2026-12-05-famfinast';
+void VERSION;
+
 self.addEventListener('install', () => {
   void self.skipWaiting();
 });

@@ -47,7 +47,7 @@ test('on a phone the screen has its own bar: back to Holdings, the privacy switc
   await expect(bar.getByRole('button', { name: /Amounts shown/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Edit / })).toBeVisible();
   // The app's own header is not above it.
-  await expect(page.getByRole('heading', { name: 'Family Finance Buddy' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'famfinast' })).toBeHidden();
 });
 
 test('a deposit: kind pill, the value card with what is worked out, the term in four figures with a tick, and the pair of buttons', async ({

@@ -30,7 +30,7 @@ export async function runTemplate(householdId: string): Promise<{ readonly filen
     demo: source.isDemo,
     financialYears: financialYearsFor(today),
   });
-  const filename = exportFilename(source.householdName, today, source.isDemo).replace('family-finance-buddy-', 'family-finance-buddy-template-').replace(/-\d{4}-\d{2}-\d{2}/, '');
+  const filename = exportFilename(source.householdName, today, source.isDemo).replace('famfinast-', 'famfinast-template-').replace(/-\d{4}-\d{2}-\d{2}/, '');
   saveFile(bytes, filename, XLSX_MIME);
   return { filename };
 }

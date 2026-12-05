@@ -62,7 +62,7 @@ function styleCell(worksheet: Worksheet, cell: ReportCell, style: ReportStyle | 
 export async function writeReportFile(report: ReportWorkbook, options: { readonly householdName: string }): Promise<Uint8Array> {
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
-  book.creator = 'Family Finance Buddy';
+  book.creator = 'famfinast';
   book.title = `${options.householdName} · report`;
   // A formula has no stored result; the reader of the file works it out when it opens.
   book.calcProperties = { fullCalcOnLoad: true };

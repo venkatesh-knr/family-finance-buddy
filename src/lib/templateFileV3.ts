@@ -133,7 +133,7 @@ function dataSheet(book: import('exceljs').Workbook, spec: TemplateSheet, lists:
 export async function writeTemplateFileV3(lists: TemplateLists, meta: TemplateMeta): Promise<Uint8Array> {
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
-  book.creator = 'Family Finance Buddy';
+  book.creator = 'famfinast';
   book.title = `${meta.householdName} · template`;
 
   const how = book.addWorksheet('How to fill', { properties: { tabColor: { argb: FOREST } } });
