@@ -9,8 +9,9 @@
  * paid out is the Holdings screen's own list (`paidOutHoldings`), so the two cannot disagree on which have.
  */
 
-import type { CalendarSources, CardDueSource, FixedIncomeSource, LoanSource, PolicySource, RuleSource } from '../../domain/calendar.ts';
-import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, RecurringRule } from '../../repo/types.ts';
+import type { CalendarSources, CardDueSource, FixedIncomeSource, LoanSource, PolicySource, RuleSource, SchemeSource } from '../../domain/calendar.ts';
+import { ppfMaturity } from '../../domain/ppf.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, PpfAccount, RecurringRule } from '../../repo/types.ts';
 import { buildPosition } from '../holdings/fixedIncomeRows.ts';
 
 export interface CalendarRecords {
@@ -27,6 +28,8 @@ export interface CalendarRecords {
   readonly cardDues: readonly CardPaymentDue[];
   /** The loans the viewer can read, as the Plan reads them. */
   readonly liabilities: readonly Liability[];
+  /** The PPF accounts the viewer can read, which carry the day each was opened. */
+  readonly ppfAccounts: readonly PpfAccount[];
 }
 
 /** A card as the household names it: "HDFC Regalia ••1188", with the last four said once. */
@@ -95,5 +98,14 @@ export function calendarSources(records: CalendarRecords): CalendarSources {
     return [{ id: loan.id, title: loan.name, memberId: loan.memberId, visibility: 'household', amount: loan.instalment, cadence: loan.cadence, dueDay: loan.dueDay ?? null, isClosed: loan.isClosed }];
   });
 
-  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues, loans, schemes: [] };
+  const schemes = records.ppfAccounts.flatMap((account): SchemeSource[] => {
+    const holding = holdingOf.get(account.holdingId);
+    // An account with no holding the viewer can read is a personal holding of another member (CAL-I4); one with no opening day has no maturity, and none is guessed (CAL-I3).
+    if (holding === undefined || account.openedOn === null) return [];
+    const maturesOn = ppfMaturity(account.openedOn);
+    if (maturesOn === null) return [];
+    return [{ id: holding.id, title: holding.instrument.name, memberId: holding.member.id, visibility: holding.visibility, isArchived: holding.isArchived, maturesOn }];
+  });
+
+  return { fixedIncome, policies, expenseRules: records.expenseRules.map(rule), incomeRules: records.incomeRules.map(rule), cardDues, loans, schemes };
 }

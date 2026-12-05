@@ -13,8 +13,8 @@ import { Stepper } from '../../ui/Stepper.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { EARMARKS, EARMARK_LABELS, isEarmark, type Earmark } from '../../domain/earmark.ts';
 import { npsValue } from '../../domain/nps.ts';
-import { ppfBalance } from '../../domain/ppf.ts';
-import { isIsoDate, type IsoDate } from '../../lib/dates.ts';
+import { openedOnProblem, ppfBalance, ppfMaturity } from '../../domain/ppf.ts';
+import { formatIsoDate, isIsoDate, type IsoDate } from '../../lib/dates.ts';
 import { formatMoney, money, parseAmountToMinor, type Money } from '../../lib/money.ts';
 import { listPpf } from '../../repo/retirement.ts';
 import type { HoldingListing, Member, RetirementType, SchemeRate } from '../../repo/types.ts';
@@ -70,6 +70,7 @@ export function AddRetirement({
   const [asAt, setAsAt] = useState<string>(today);
   const [institution, setInstitution] = useState('');
   const [last4, setLast4] = useState('');
+  const [openedOn, setOpenedOn] = useState('');
   const [recordFirst, setRecordFirst] = useState(true);
   const [rates, setRates] = useState<readonly SchemeRate[]>([]);
   const [busy, setBusy] = useState(false);
@@ -127,7 +128,7 @@ export function AddRetirement({
 
   // Every field is checked as it is typed, and what is wrong is said on the field, in words (docs/design/simple-layout.md section 3). A step's
   // Next waits for its fields to be right, so a problem is never found on the last step about a field on an earlier one.
-  const errors: Partial<Record<'balance' | 'units' | 'nav' | 'asAt' | 'last4', string>> = {};
+  const errors: Partial<Record<'balance' | 'units' | 'nav' | 'asAt' | 'last4' | 'openedOn', string>> = {};
   if (type !== 'nps' && balance.trim() !== '' && !unfinished(balance)) {
     let minor: bigint | null = null;
     try {
@@ -151,7 +152,10 @@ export function AddRetirement({
   if (type === 'ppf' && last4.trim() !== '' && !/^[0-9A-Za-z]{4}$/.test(last4.trim())) {
     errors.last4 = 'Keep only the last four characters of the account, and nothing more.';
   }
-  const STEP_OF = { balance: 1, units: 1, nav: 1, asAt: 1, last4: 2 } as const;
+  const openedProblem = type === 'ppf' ? openedOnProblem(openedOn, asAt, today) : null;
+  if (openedProblem !== null) errors.openedOn = openedProblem;
+  const maturity = type === 'ppf' && openedProblem === null && openedOn.trim() !== '' ? ppfMaturity(openedOn) : null;
+  const STEP_OF = { balance: 1, units: 1, nav: 1, asAt: 1, last4: 2, openedOn: 2 } as const;
 
   const submit = async () => {
     setProblem(null);
@@ -200,6 +204,7 @@ export function AddRetirement({
             accountLast4: last4.trim(),
             openingDate: date,
             openingBalance,
+            ...(openedOn.trim() === '' ? {} : { openedOn: openedOn as IsoDate }),
             ...withEarmark,
           },
           recordFirst && ppfWorked !== null
@@ -213,6 +218,7 @@ export function AddRetirement({
       setNav('');
       setInstitution('');
       setLast4('');
+      setOpenedOn('');
       setEarmark('none');
       if (result.valueProblem !== null) {
         // Added; only its value is missing, and the holding is where to record it.
@@ -347,11 +353,17 @@ export function AddRetirement({
           ? [
               {
                 name: 'Where it is held',
-                ready: errors.last4 === undefined,
+                ready: errors.last4 === undefined && errors.openedOn === undefined,
                 content: (
                   <>
                     <Field label="Bank or post office" maxLength={80} value={institution} onChange={(event) => { setInstitution(event.target.value); }} />
                     <Field label="Last four" maxLength={4} error={errors.last4 ?? null} value={last4} onChange={(event) => { setLast4(event.target.value); }} />
+                    <Field label="Opened on" type="date" error={errors.openedOn ?? null} value={openedOn} onChange={(event) => { setOpenedOn(event.target.value); }} />
+                    <p className="note">
+                      {maturity === null
+                        ? 'Optional. With it, the Calendar shows when the account matures. Without it, the Calendar says nothing about that.'
+                        : `It matures on ${formatIsoDate(maturity)}, 31 March of the fifteenth financial year after the one it opened in.`}
+                    </p>
                     {setAside}
                   </>
                 ),

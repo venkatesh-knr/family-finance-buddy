@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarEvents } from '../../domain/calendar.ts';
 import { money } from '../../lib/money.ts';
-import type { Account, CardPaymentDue, DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, Liability, RecurringRule } from '../../repo/types.ts';
+import type { Account, CardPaymentDue, DepositRenewal, FixedIncomeTerms, Holding, IncomeRule, InsurancePolicy, Liability, PpfAccount, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources, type CalendarRecords } from './calendarSources.ts';
 
@@ -82,6 +82,7 @@ const records = (over: Partial<CalendarRecords> = {}): CalendarRecords => ({
   accounts: [],
   cardDues: [],
   liabilities: [],
+  ppfAccounts: [],
   ...over,
 });
 
@@ -199,5 +200,42 @@ describe('a loan’s due day, from the loans the repository returns', () => {
 
   it('has none for a card’s EMI debt, whose date is its statement’s due', () => {
     expect(events(records({ liabilities: [loan({ cardAccountId: 'c1' })] }))).toEqual([]);
+  });
+});
+
+describe('a PPF’s maturity, from the accounts the repository returns', () => {
+  const ppf = (over: Partial<PpfAccount> = {}): PpfAccount =>
+    ({ holdingId: 'h1', institution: null, accountLast4: null, openingDate: '2026-03-31', openingBalance: money(100_000_000n, 'INR'), openedOn: '2015-08-10', note: null, ...over }) as PpfAccount;
+  const held = [holding('h1', 'PPF at SBI', 'm1')];
+
+  it('gives an account with an opening day one event, on 31 March fifteen financial years on, named for its holding and with no amount', () => {
+    const list = calendarEvents({ today: TODAY, from: TODAY, to: '2031-12-31', sources: calendarSources(records({ holdings: held, ppfAccounts: [ppf()] })), viewer: { memberId: 'm1' } });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ day: '2031-03-31', kind: 'matures', title: 'PPF at SBI', memberId: 'm1', source: { kind: 'holding', id: 'h1' } });
+    expect(list[0]?.amount).toBeNull();
+  });
+
+  it('CAL-I3 — has none for an account whose opening day nobody has said, and does not use the balance’s date', () => {
+    expect(events(records({ holdings: held, ppfAccounts: [ppf({ openedOn: null })] }))).toEqual([]);
+  });
+
+  it('CAL-I4 — has none for an account whose holding the viewer cannot read', () => {
+    expect(events(records({ holdings: [], ppfAccounts: [ppf()] }))).toEqual([]);
+  });
+
+  it('CAL-I6 — has none for an archived holding', () => {
+    expect(events(records({ holdings: [holding('h1', 'PPF at SBI', 'm1', { isArchived: true })], ppfAccounts: [ppf()] }))).toEqual([]);
+  });
+
+  it('is a personal holding’s own, and another member’s is not shown to the viewer', () => {
+    const personal = [holding('h1', 'PPF at SBI', 'm2', { visibility: 'personal' })];
+    const window = { today: TODAY, from: TODAY, to: '2031-12-31' } as const;
+    const sources = calendarSources(records({ holdings: personal, ppfAccounts: [ppf()] }));
+    expect(calendarEvents({ ...window, sources, viewer: { memberId: 'm1' } })).toEqual([]);
+    expect(calendarEvents({ ...window, sources, viewer: { memberId: 'm2' } })).toHaveLength(1);
+  });
+
+  it('has none once the maturity has passed', () => {
+    expect(events(records({ holdings: held, ppfAccounts: [ppf({ openedOn: '2000-04-01' })] }))).toEqual([]);
   });
 });

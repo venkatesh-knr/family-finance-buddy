@@ -11,7 +11,7 @@
 import { Select } from '../../ui/Select.tsx';
 import { useMemo, useState } from 'react';
 import { npsValue } from '../../domain/nps.ts';
-import { ppfBalance, type PpfView } from '../../domain/ppf.ts';
+import { openedOnProblem, ppfBalance, type PpfView } from '../../domain/ppf.ts';
 import { formatIsoDate, isIsoDate, type IsoDate } from '../../lib/dates.ts';
 import { formatMoney, money, parseAmountToMinor, type Money } from '../../lib/money.ts';
 import { formatQuantity, formatQuantityGrouped } from '../../lib/quantity.ts';
@@ -777,6 +777,7 @@ function PpfAccountForm({
   const [institution, setInstitution] = useState(account?.institution ?? '');
   const [last4, setLast4] = useState(account?.accountLast4 ?? '');
   const [openingDate, setOpeningDate] = useState<string>(account?.openingDate ?? '');
+  const [openedOn, setOpenedOn] = useState<string>(account?.openedOn ?? '');
   const [balance, setBalance] = useState(
     account === null ? '' : formatPlain(account.openingBalance),
   );
@@ -789,14 +790,16 @@ function PpfAccountForm({
     try {
       if (!isIsoDate(openingDate) || Number(openingDate.slice(0, 4)) < 1990) throw new Error('The date it is as at is not a date this can be: check the year.');
       if (openingDate > today) throw new Error('It cannot be as at a day after today.');
+      const openedProblem = openedOnProblem(openedOn, openingDate, today);
+      if (openedProblem !== null) throw new Error(openedProblem);
       if (balance.trim() === '') throw new Error('The opening balance is needed.');
       const openingBalance = money(parseAmountToMinor(balance, INR), INR);
 
       setBusy(true);
       if (account === null) {
-        await addPpfAccount({ householdId, holdingId, institution, accountLast4: last4.trim(), openingDate, openingBalance });
+        await addPpfAccount({ householdId, holdingId, institution, accountLast4: last4.trim(), openingDate, openedOn: openedOn.trim() === '' ? null : openedOn, openingBalance });
       } else {
-        await updatePpfAccount(holdingId, { institution, accountLast4: last4.trim(), openingDate, openingBalance });
+        await updatePpfAccount(holdingId, { institution, accountLast4: last4.trim(), openingDate, openedOn: openedOn.trim() === '' ? null : openedOn, openingBalance });
       }
       await onDone();
     } catch (error) {
@@ -858,10 +861,22 @@ function PpfAccountForm({
           }}
         />
       </div>
+      <div className="w-full sm:w-[9.375rem] sm:shrink-0">
+        <Field
+          label="Opened on"
+          type="date"
+          value={openedOn}
+          onChange={(event) => {
+            setOpenedOn(event.target.value);
+          }}
+        />
+      </div>
       <Button type="submit" disabled={busy}>
         {busy ? 'Saving…' : account === null ? 'Save the account' : 'Save the corrections'}
       </Button>
-      <p className="note w-full">As at a 31 March credit, or the day the account opened.</p>
+      <p className="note w-full">
+        As at is the day the balance is as at: a 31 March credit, or the day the account opened. Opened on is optional; with it, the Calendar shows when the account matures.
+      </p>
       {problem !== null && (
         <div className="w-full">
           <Problem>{problem}</Problem>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money } from '../lib/money.ts';
-import { ppfBalance, ppfMaturity, ppfMonthEndReadings, type PpfEntry, type PpfRate } from './ppf.ts';
+import { openedOnProblem, ppfBalance, ppfMaturity, ppfMonthEndReadings, type PpfEntry, type PpfRate } from './ppf.ts';
 
 /**
  * A PPF account's balance, from what was put in and the rate the government notified.
@@ -313,5 +313,39 @@ describe('when a PPF account matures', () => {
     expect(ppfMaturity('')).toBeNull();
     expect(ppfMaturity('2015-13-40')).toBeNull();
     expect(ppfMaturity('10-08-2015')).toBeNull();
+  });
+});
+
+describe('the day a PPF account was opened, as it is typed', () => {
+  const today = '2026-12-05';
+  const asAt = '2026-03-31';
+
+  it('may be left blank: nobody has said, and the account then has no maturity', () => {
+    expect(openedOnProblem('', asAt, today)).toBeNull();
+    expect(openedOnProblem('  ', asAt, today)).toBeNull();
+  });
+
+  it('accepts a day on or before the day the balance is as at', () => {
+    expect(openedOnProblem('2015-08-10', asAt, today)).toBeNull();
+    expect(openedOnProblem('2026-03-31', asAt, today)).toBeNull();
+  });
+
+  it('refuses a day after the day the balance is as at, in a sentence that names both', () => {
+    expect(openedOnProblem('2026-04-01', asAt, today)).toBe(
+      'The account cannot have opened on 1 Apr 2026, after the 31 Mar 2026 its balance is as at.',
+    );
+  });
+
+  it('refuses a day after today before it compares with the balance date', () => {
+    expect(openedOnProblem('2027-01-01', '2027-02-01', today)).toBe('It cannot have opened on a day after today.');
+  });
+
+  it('refuses what is not a date, or a year that cannot be, and says to check the year', () => {
+    expect(openedOnProblem('31-03-2015', asAt, today)).toBe('That is not a date this can be: check the year.');
+    expect(openedOnProblem('1850-01-01', asAt, today)).toBe('That is not a date this can be: check the year.');
+  });
+
+  it('is not compared with a balance date that is not yet a date, so the balance field says that first', () => {
+    expect(openedOnProblem('2015-08-10', '', today)).toBeNull();
   });
 });

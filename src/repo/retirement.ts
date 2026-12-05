@@ -14,10 +14,10 @@ import { parseQuantity } from '../lib/quantity.ts';
 import { supabase } from './client.ts';
 import { archiveHolding, addHolding } from './holdings.ts';
 import { toPpfAccount, toPpfEntry, toSchemeRate } from './mapping.ts';
-import type { NewPpfEntry, NewRetirement, PpfListing, Uuid } from './types.ts';
+import type { NewPpfEntry, NewRetirement, PpfAccount, PpfListing, Uuid } from './types.ts';
 
 const ACCOUNT_COLUMNS =
-  'holding_id, institution, account_last4, opening_date, opening_balance_minor::text, currency, note';
+  'holding_id, institution, account_last4, opening_date, opened_on, opening_balance_minor::text, currency, note';
 export const ENTRY_COLUMNS = 'id, holding_id, entry_date, amount_minor::text, currency, note, voided_at, account_id';
 const RATE_COLUMNS = 'scheme, effective_from, rate_pct::text';
 
@@ -50,13 +50,33 @@ export async function listPpf(householdId: Uuid): Promise<PpfListing> {
   };
 }
 
-function checkAccount(input: { name?: string; accountLast4?: string | null; openingBalance?: { minor: bigint } }): void {
+/**
+ * The PPF accounts the caller can read in a household, and nothing else. The Calendar needs only the day each was opened, so it does not
+ * read the entries and the rates `listPpf` does.
+ */
+export async function listPpfAccounts(householdId: Uuid): Promise<readonly PpfAccount[]> {
+  const { data, error } = await supabase().from('ppf_account').select(ACCOUNT_COLUMNS).eq('household_id', householdId);
+  if (error !== null) throw asRepositoryError(error);
+  return (data ?? []).map(toPpfAccount);
+}
+
+function checkAccount(input: {
+  name?: string;
+  accountLast4?: string | null;
+  openingBalance?: { minor: bigint };
+  openedOn?: string | null;
+  openingDate?: string;
+}): void {
   if (input.name !== undefined && input.name.trim() === '') throw new Error('A retirement account needs a name.');
   if (input.accountLast4 !== undefined && input.accountLast4 !== null && input.accountLast4 !== '' && !LAST4.test(input.accountLast4)) {
     throw new Error('Keep only the last four characters of the account, and nothing more.');
   }
   if (input.openingBalance !== undefined && input.openingBalance.minor < 0n) {
     throw new Error('An opening balance cannot be negative.');
+  }
+  // The database holds to it too (opened_on <= opening_date): said here in words, before the write.
+  if (input.openedOn !== undefined && input.openedOn !== null && input.openingDate !== undefined && input.openedOn > input.openingDate) {
+    throw new Error('The account cannot have opened after the day its balance is as at.');
   }
 }
 
@@ -70,7 +90,9 @@ function checkAccount(input: { name?: string; accountLast4?: string | null; open
 export async function addRetirement(input: NewRetirement): Promise<{ readonly holdingId: string }> {
   checkAccount({
     name: input.name,
-    ...(input.type === 'ppf' ? { accountLast4: input.accountLast4 ?? null, openingBalance: input.openingBalance } : {}),
+    ...(input.type === 'ppf'
+      ? { accountLast4: input.accountLast4 ?? null, openingBalance: input.openingBalance, openedOn: input.openedOn ?? null, openingDate: input.openingDate }
+      : {}),
   });
 
   let quantity = '1';
@@ -102,6 +124,7 @@ export async function addRetirement(input: NewRetirement): Promise<{ readonly ho
       institution: input.institution === undefined || input.institution === null || input.institution.trim() === '' ? null : input.institution.trim(),
       account_last4: input.accountLast4 === undefined || input.accountLast4 === null || input.accountLast4 === '' ? null : input.accountLast4,
       opening_date: input.openingDate,
+      opened_on: input.openedOn ?? null,
       opening_balance_minor: input.openingBalance.minor.toString(),
       currency: input.openingBalance.currency,
     });
@@ -151,9 +174,10 @@ export async function addPpfAccount(input: {
   readonly institution?: string | null;
   readonly accountLast4?: string | null;
   readonly openingDate: string;
+  readonly openedOn?: string | null;
   readonly openingBalance: { readonly minor: bigint; readonly currency: string };
 }): Promise<void> {
-  checkAccount({ accountLast4: input.accountLast4 ?? null, openingBalance: input.openingBalance });
+  checkAccount({ accountLast4: input.accountLast4 ?? null, openingBalance: input.openingBalance, openedOn: input.openedOn ?? null, openingDate: input.openingDate });
   const text = (value: string | null | undefined): string | null => (value === undefined || value === null || value.trim() === '' ? null : value.trim());
   const { error } = await supabase().from('ppf_account').insert({
     holding_id: input.holdingId,
@@ -161,6 +185,7 @@ export async function addPpfAccount(input: {
     institution: text(input.institution),
     account_last4: text(input.accountLast4),
     opening_date: input.openingDate,
+    opened_on: input.openedOn ?? null,
     opening_balance_minor: input.openingBalance.minor.toString(),
     currency: input.openingBalance.currency,
   });
@@ -171,6 +196,8 @@ export interface PpfAccountPatch {
   readonly institution?: string | null;
   readonly accountLast4?: string | null;
   readonly openingDate?: string;
+  /** The day it was opened; null clears it. */
+  readonly openedOn?: string | null;
   readonly openingBalance?: { readonly minor: bigint };
   readonly note?: string | null;
 }
@@ -180,12 +207,15 @@ export async function updatePpfAccount(holdingId: Uuid, patch: PpfAccountPatch):
   checkAccount({
     ...(patch.accountLast4 === undefined ? {} : { accountLast4: patch.accountLast4 }),
     ...(patch.openingBalance === undefined ? {} : { openingBalance: patch.openingBalance }),
+    ...(patch.openedOn === undefined ? {} : { openedOn: patch.openedOn }),
+    ...(patch.openedOn === undefined || patch.openingDate === undefined ? {} : { openingDate: patch.openingDate }),
   });
   const fields: Record<string, unknown> = {};
   const text = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
   if (patch.institution !== undefined) fields['institution'] = text(patch.institution);
   if (patch.accountLast4 !== undefined) fields['account_last4'] = text(patch.accountLast4);
   if (patch.openingDate !== undefined) fields['opening_date'] = patch.openingDate;
+  if (patch.openedOn !== undefined) fields['opened_on'] = patch.openedOn === null || patch.openedOn.trim() === '' ? null : patch.openedOn;
   if (patch.openingBalance !== undefined) fields['opening_balance_minor'] = patch.openingBalance.minor.toString();
   if (patch.note !== undefined) fields['note'] = text(patch.note);
   if (Object.keys(fields).length === 0) return;

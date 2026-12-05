@@ -19,7 +19,7 @@
  * withdrawal is an entry with a negative amount and is taken into the lowest balance, which is all the convention needs.
  */
 
-import { isIsoDate, type IsoDate } from '../lib/dates.ts';
+import { formatIsoDate, isIsoDate, type IsoDate } from '../lib/dates.ts';
 import { minorUnitExponent, money, type Money } from '../lib/money.ts';
 
 export interface PpfEntry {
@@ -233,4 +233,19 @@ export function ppfMaturity(openedOn: string): IsoDate | null {
   // The financial year runs 1 April to 31 March, so April to December are in the year that ends the next March.
   const yearEnds = month >= 4 ? year + 1 : year;
   return `${String(yearEnds + 15)}-03-31` as IsoDate;
+}
+
+/**
+ * What is wrong with the day a PPF account was opened, as it is typed, or null where it is fine. Blank is fine: the day is optional, and an account without one has no maturity (CAL-I3). A day
+ * after today is refused, and so is one after the day the opening balance is as at (a balance cannot be as at a day before there was an account), which the database holds to as well. The balance
+ * date is compared only once it is itself a date. Pure: the three days in, a sentence out.
+ */
+export function openedOnProblem(openedOn: string, balanceAsAt: string, today: IsoDate): string | null {
+  if (openedOn.trim() === '') return null;
+  if (!isIsoDate(openedOn) || Number(openedOn.slice(0, 4)) < 1990) return 'That is not a date this can be: check the year.';
+  if (openedOn > today) return 'It cannot have opened on a day after today.';
+  if (isIsoDate(balanceAsAt) && openedOn > balanceAsAt) {
+    return `The account cannot have opened on ${formatIsoDate(openedOn)}, after the ${formatIsoDate(balanceAsAt)} its balance is as at.`;
+  }
+  return null;
 }
