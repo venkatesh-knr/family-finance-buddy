@@ -216,3 +216,67 @@ test('an NPS: units that are not units, and a NAV that is not one, are marked on
   await expect(form.getByRole('button', { name: 'Add the NPS' })).toBeDisabled();
 });
 
+/** The next 31 March on or after today in India, and a day the account could have opened on to mature then: in June of the financial year fifteen years before. */
+function nextMaturity(): { readonly maturesOn: string; readonly openedOn: string } {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const year = Number(today.slice(0, 4));
+  const maturesYear = today <= `${String(year)}-03-31` ? year : year + 1;
+  // Opened in the financial year that ends 31 March of (maturesYear - 15): that year began in April of the year before.
+  return { maturesOn: `${String(maturesYear)}-03-31`, openedOn: `${String(maturesYear - 16)}-06-01` };
+}
+
+test('a PPF’s opening day is refused after the day its balance is as at, and puts its maturity on the Calendar', async ({ page }) => {
+  test.setTimeout(180_000);
+  const name = `e2e-ppf-opened-${Date.now()}`;
+  const { openedOn } = nextMaturity();
+
+  const form = await addRetirement(page, 'PPF', name);
+  await form.getByLabel('Opening balance', { exact: true }).fill('100000');
+  await form.getByLabel('As at', { exact: true }).fill(lastCreditDay());
+  await next(page);
+
+  // Optional, and says what it is for until it is given.
+  await expect(form.getByText('Optional. With it, the Calendar shows when the account matures.')).toBeVisible();
+  // A day after the day the balance is as at, and not after today, is refused on the field with both days named (unless the balance is as at today).
+  const credit = lastCreditDay();
+  const dayAfter = new Date(`${credit}T00:00:00Z`);
+  dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  if (dayAfter.toISOString().slice(0, 10) <= today) {
+    await form.getByLabel('Opened on').fill(dayAfter.toISOString().slice(0, 10));
+    await expect(form.getByText(/^The account cannot have opened on .*, after the .* its balance is as at\.$/)).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Add the PPF' })).toBeDisabled();
+  }
+  // A day after today is refused too.
+  await form.getByLabel('Opened on').fill(`${String(Number(credit.slice(0, 4)) + 2)}-01-01`);
+  await expect(form.getByText('It cannot have opened on a day after today.')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Add the PPF' })).toBeDisabled();
+
+  await form.getByLabel('Opened on').fill(openedOn);
+  await expect(form.getByText(/^It matures on /)).toBeVisible();
+  await form.getByRole('button', { name: 'Add the PPF' }).click();
+
+  try {
+    await expect(await rowFor(page, name)).toBeVisible({ timeout: 20_000 });
+    await page.goto('/#/calendar');
+    const calendar = page.getByTestId('calendar');
+    await expect(calendar).toBeVisible({ timeout: 20_000 });
+    const row = calendar.getByRole('link').filter({ hasText: name });
+    // The maturity may be behind Show more: open months until it is there.
+    for (let months = 0; months < 12 && (await row.count()) === 0; months += 1) {
+      const more = page.getByRole('button', { name: /^Show more: / });
+      if ((await more.count()) === 0) break;
+      await more.click();
+    }
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    await expect(row).toContainText('Matures');
+    // A maturity has no amount: nothing is said about what it will be worth.
+    await expect(row).not.toContainText('₹');
+
+    // The row opens the holding.
+    await row.click();
+    await expect(page).toHaveURL((address) => /holding/.test(address.hash));
+  } finally {
+    await archiveByName(page, name);
+  }
+});

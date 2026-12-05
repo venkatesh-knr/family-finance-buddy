@@ -36,8 +36,8 @@ export function ComingUp({ privacy, householdId }: { privacy: boolean; household
       </section>
     );
   }
-  const { fixedIncome, policies, expenseRules, incomeRules, cardDues, loans } = data.sources;
-  const hasRecords = fixedIncome.length + policies.length + expenseRules.length + incomeRules.length + cardDues.length + loans.length > 0;
+  const { fixedIncome, policies, expenseRules, incomeRules, cardDues, loans, schemes } = data.sources;
+  const hasRecords = fixedIncome.length + policies.length + expenseRules.length + incomeRules.length + cardDues.length + loans.length + schemes.length > 0;
   if (!hasRecords && data.unread.length === 0) return null;
 
   return (
@@ -57,7 +57,7 @@ export function ComingUp({ privacy, householdId }: { privacy: boolean; household
       {next.length === 0 && data.unread.length === 0 ? (
         <p className="note">{mineOnly ? nothingDue(3).replace('Nothing is due', 'Nothing of yours is due') : nothingDue(3)}</p>
       ) : (
-        next.map((event) => <EventRow key={`${event.source.kind}-${event.source.id}-${event.day}-${event.kind}`} event={event} privacy={privacy} bondIds={data.bondIds} />)
+        next.map((event) => <EventRow key={`${event.source.kind}-${event.source.id}-${event.day}-${event.kind}`} event={event} privacy={privacy} bondIds={data.bondIds} retirementIds={data.retirementIds} />)
       )}
     </section>
   );

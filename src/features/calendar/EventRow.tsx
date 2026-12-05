@@ -12,14 +12,14 @@ import { eventTile, kindWord, sourceScreen, whenPhrase } from './calendarView.ts
  * An event whose day has passed says *Check:* and how long ago with the notice mark, in the words and the ring of
  * `docs/design/icons.md` section 8: it is something to act on and not an error, and the mark is never alone.
  */
-export function EventRow({ event, privacy, bondIds }: { event: CalendarEvent; privacy: boolean; bondIds: ReadonlySet<string> }) {
+export function EventRow({ event, privacy, bondIds, retirementIds }: { event: CalendarEvent; privacy: boolean; bondIds: ReadonlySet<string>; retirementIds: ReadonlySet<string> }) {
   const target = sourceScreen(event);
   const when = whenPhrase(event.daysAway);
   // A deposit that renews itself has no term the bank has made, so its date is an assumption and says so.
   const word = event.projected === true ? `${kindWord(event)} (renewal assumed)` : kindWord(event);
   return (
     <a className="cal-row" href={hashFor(target.screen, target.filters)}>
-      <AssetTile kind={eventTile(event, bondIds.has(event.source.id))} compact />
+      <AssetTile kind={eventTile(event, bondIds.has(event.source.id), retirementIds.has(event.source.id))} compact />
       <span className="cal-text">
         <span className="cal-line">
           <span className="cal-title">{event.title}</span>

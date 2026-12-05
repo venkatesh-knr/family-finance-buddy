@@ -73,6 +73,8 @@ describe('the tiles and where a row goes', () => {
   it('wears a deposit’s tile for a deposit’s maturity and a bond’s for a bond’s and its coupon', () => {
     expect(eventTile({ kind: 'matures', source: { kind: 'holding', id: 'd1' } }, false)).toBe('deposit');
     expect(eventTile({ kind: 'matures', source: { kind: 'holding', id: 'b1' } }, true)).toBe('bond');
+    // A PPF is a retirement holding and wears the retirement tile, not the deposit's (icons.md section 9: the tile of the record it came from).
+    expect(eventTile({ kind: 'matures', source: { kind: 'holding', id: 'p1' } }, false, true)).toBe('retirement');
     expect(eventTile({ kind: 'coupon', source: { kind: 'holding', id: 'b1' } }, true)).toBe('bond');
     expect(eventTile({ kind: 'policy', source: { kind: 'policy', id: 'p1' } }, false)).toBe('insurance');
     expect(eventTile({ kind: 'payment', source: { kind: 'recurring_rule', id: 'r1' } }, false)).toBe('payment');

@@ -629,6 +629,7 @@ export function toPpfAccount(raw: unknown): PpfAccount {
     accountLast4: optionalString(row['account_last4'], 'ppf_account.account_last4'),
     openingDate: requireIsoDate(row['opening_date'], 'ppf_account.opening_date'),
     openingBalance: money(toBigIntExact(row['opening_balance_minor'], 'ppf_account.opening_balance_minor'), currency),
+    openedOn: row['opened_on'] === null || row['opened_on'] === undefined ? null : requireIsoDate(row['opened_on'], 'ppf_account.opened_on'),
     note: optionalString(row['note'], 'ppf_account.note'),
   };
 }

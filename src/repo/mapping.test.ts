@@ -801,10 +801,17 @@ describe('retirement rows', () => {
       accountLast4: '1234',
       openingDate: '2025-03-31',
       openingBalance: { minor: 10_000_000n, currency: 'INR' },
+      openedOn: null,
       note: null,
     });
     expect(() => toPpfAccount({ ...account, opening_balance_minor: 'lots' })).toThrow(MalformedRowError);
     expect(() => toPpfAccount({ ...account, opening_date: '31/03/2025' })).toThrow(MalformedRowError);
+  });
+
+  it('reads the day it was opened where one was said, and none where it was not', () => {
+    expect(toPpfAccount({ ...account, opened_on: '2015-08-10' }).openedOn).toBe('2015-08-10');
+    expect(toPpfAccount({ ...account, opened_on: null }).openedOn).toBeNull();
+    expect(() => toPpfAccount({ ...account, opened_on: '10/08/2015' })).toThrow(MalformedRowError);
   });
 
   const entry = {

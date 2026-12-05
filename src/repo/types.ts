@@ -900,6 +900,8 @@ export interface PpfAccount {
   readonly accountLast4: string | null;
   readonly openingDate: IsoDate;
   readonly openingBalance: Money;
+  /** The day the account was opened, or null where nobody has said: not `openingDate`, which is the day the opening balance is as at. */
+  readonly openedOn: IsoDate | null;
   readonly note: string | null;
 }
 
@@ -1024,6 +1026,8 @@ export type NewRetirement =
       /** The balance it is worked out from and the day it is as at: a 31 March credit, or the day it opened. */
       readonly openingDate: IsoDate;
       readonly openingBalance: Money;
+      /** The day the account was opened, if it is known: the Calendar works its maturity from it. */
+      readonly openedOn?: IsoDate | null;
       readonly earmark?: Earmark;
     };
 

@@ -15,7 +15,8 @@ import { listHoldings } from '../../repo/holdings.ts';
 import { listIncomeRules } from '../../repo/incomeRules.ts';
 import { listPlan } from '../../repo/planning.ts';
 import { listRules } from '../../repo/recurring.ts';
-import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, Member, RecurringRule } from '../../repo/types.ts';
+import { listPpfAccounts } from '../../repo/retirement.ts';
+import type { Account, CardPaymentDue, FixedIncomeListing, Holding, IncomeRule, InsurancePolicy, Liability, Member, PpfAccount, RecurringRule } from '../../repo/types.ts';
 import { paidOutHoldings } from '../holdings/fixedIncomeRows.ts';
 import { calendarSources } from './calendarSources.ts';
 
@@ -29,13 +30,15 @@ export interface CalendarData {
   readonly sources: CalendarSources;
   /** Holdings that are bonds, so a maturity wears the bond's tile and not the deposit's. */
   readonly bondIds: ReadonlySet<string>;
+  /** Holdings that are retirement schemes (a PPF), so a maturity wears the retirement tile. */
+  readonly retirementIds: ReadonlySet<string>;
   /** The kinds of record that could not be read, in words: "policies", "deposits and bonds". */
   readonly unread: readonly string[];
   readonly reload: () => void;
 }
 
 /** Every kind of record the calendar reads, in words. */
-export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments', 'loans'];
+export const ALL_SOURCES: readonly string[] = ['deposits and bonds', 'policies', 'recurring payments', 'money you expect', 'card payments', 'loans', 'PPF accounts'];
 
 const EMPTY: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [], schemes: [] };
 
@@ -52,6 +55,7 @@ export function useCalendar(householdId: string | null): CalendarData {
   const [accounts, setAccounts] = useState<readonly Account[]>([]);
   const [cardDues, setCardDues] = useState<readonly CardPaymentDue[]>([]);
   const [liabilities, setLiabilities] = useState<readonly Liability[]>([]);
+  const [ppfAccounts, setPpfAccounts] = useState<readonly PpfAccount[]>([]);
   const [unread, setUnread] = useState<readonly string[]>([]);
   const [viewerKnown, setViewerKnown] = useState(false);
   // A read that answers after a newer one was asked for is not shown: the household may have changed in between.
@@ -61,7 +65,7 @@ export function useCalendar(householdId: string | null): CalendarData {
     if (householdId === null) return;
     const turn = ++asked.current;
     const fy = Number(today.slice(0, 4));
-    const [holdingsRead, termsRead, planRead, rulesRead, incomeRead, accountsRead, duesRead] = await Promise.allSettled([
+    const [holdingsRead, termsRead, planRead, rulesRead, incomeRead, accountsRead, duesRead, ppfRead] = await Promise.allSettled([
       listHoldings({ householdId }),
       listFixedIncome(householdId),
       listPlan({ householdId, fy }),
@@ -69,6 +73,7 @@ export function useCalendar(householdId: string | null): CalendarData {
       listIncomeRules(householdId),
       listAccounts(householdId),
       listCardDues(householdId),
+      listPpfAccounts(householdId),
     ]);
     if (turn !== asked.current) return;
 
@@ -116,6 +121,11 @@ export function useCalendar(householdId: string | null): CalendarData {
       setCardDues([]);
       missed.push('card payments');
     }
+    if (ppfRead.status === 'fulfilled') setPpfAccounts(ppfRead.value);
+    else {
+      setPpfAccounts([]);
+      missed.push('PPF accounts');
+    }
     // Who is looking comes from the holdings read or the plan read. With neither there is no telling whose a personal record is, so nothing is
     // shown as read, and every source is said to be unread rather than some dropped without a word.
     const viewerKnown = holdingsRead.status === 'fulfilled' || planRead.status === 'fulfilled';
@@ -132,10 +142,12 @@ export function useCalendar(householdId: string | null): CalendarData {
   const sources = useMemo<CalendarSources>(() => {
     if (loading || !viewerKnown) return EMPTY;
     const paidOut = paidOutHoldings(fixedIncome.terms, fixedIncome.renewals, today);
-    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules, accounts, cardDues, liabilities });
-  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, accounts, cardDues, liabilities, today]);
+    return calendarSources({ holdings, fixedIncome, paidOut, policies, expenseRules, incomeRules, accounts, cardDues, liabilities, ppfAccounts });
+  }, [loading, viewerKnown, holdings, fixedIncome, policies, expenseRules, incomeRules, accounts, cardDues, liabilities, ppfAccounts, today]);
 
   const bondIds = useMemo(() => new Set(fixedIncome.terms.filter((terms) => terms.kind === 'bond').map((terms) => terms.holdingId)), [fixedIncome]);
 
-  return { today, loading, viewerMemberId, members, sources, bondIds, unread, reload: () => void load() };
+  const retirementIds = useMemo(() => new Set(sources.schemes.map((scheme) => scheme.id)), [sources]);
+
+  return { today, loading, viewerMemberId, members, sources, bondIds, retirementIds, unread, reload: () => void load() };
 }
