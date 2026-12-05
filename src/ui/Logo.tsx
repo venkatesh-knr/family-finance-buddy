@@ -1,6 +1,6 @@
 import markColor from './brand/famfinast-mark-color.svg';
 import markOnDark from './brand/famfinast-mark-on-dark.svg';
-import markWhite from './brand/famfinast-mark-white.svg';
+import markOnForest from './brand/famfinast-mark-on-forest.svg';
 import wordmarkOnDark from './brand/famfinast-wordmark-on-dark.svg';
 import wordmarkOnForest from './brand/famfinast-wordmark-on-forest.svg';
 import wordmarkOnLight from './brand/famfinast-wordmark-on-light.svg';
@@ -16,7 +16,7 @@ import wordmarkOnLight from './brand/famfinast-wordmark-on-light.svg';
  * the system's preference, and an explicit choice over it. Both pairs are in the page; one is `display: none`.
  */
 
-/** The app header's logo: the mark and the wordmark on the bar. It links to the role's first screen (the Overview, for those who have one) and is named for the app. */
+/** The app header's logo: the mark, a thin divider and the wordmark on the bar (the lockup's parts, as separate files; the divider is drawn in CSS and is decorative). It links to the role's first screen (the Overview, for those who have one) and is named for the app. */
 export function HeaderLogo({ home, onOpenHome }: { home: string; onOpenHome: () => void }) {
   return (
     <h1 className="app-logo-heading min-w-0">
@@ -32,11 +32,13 @@ export function HeaderLogo({ home, onOpenHome }: { home: string; onOpenHome: () 
         }}
       >
         <span className="logo-linen app-logo-pair" aria-hidden="true">
-          <img className="app-logo-mark" src={markWhite} alt="" />
+          <img className="app-logo-mark" src={markOnForest} alt="" />
+          <span className="app-logo-divider" />
           <img className="app-logo-word" src={wordmarkOnForest} alt="" />
         </span>
         <span className="logo-night app-logo-pair" aria-hidden="true">
           <img className="app-logo-mark" src={markOnDark} alt="" />
+          <span className="app-logo-divider" />
           <img className="app-logo-word" src={wordmarkOnDark} alt="" />
         </span>
       </a>
