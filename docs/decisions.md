@@ -694,3 +694,4 @@ The owner's answers to `docs/design/calendar.md` section 9, which is now decided
 - **Premium and renewal** (8). **One event, the premium**, saying *Renews* where it is the renewal.
 - **Lead times** (9). Left as they are until push reminders exist.
 - **Amounts on a day** (10). Each is shown **on its own row, with no day total**. Never added across currencies (CAL-I5).
+- **Card cycles questions 11, 13 and 15 (5 December 2026): the recommendations.** The statement date always starts the month after the card's last month-end close; a later first month is refused (migration `20261205140000_card_cycle_first_month.sql`, for review). A contributor may switch their own card under the same rule as an owner, the guard being internal. The wording that says a switch leaves closed months as they were replaces the board's *Every month will be worked out again* (a `decided` Departure).
