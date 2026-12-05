@@ -33,6 +33,7 @@ import { Card, EyeIcon, Problem } from '../ui/primitives.tsx';
 import { NavGlyph } from './NavGlyph.tsx';
 import { NAV_GLYPHS } from './navGlyphs.ts';
 import { useScreen, type Screen } from './useScreen.ts';
+import { HeaderLogo } from '../ui/Logo.tsx';
 import { allowedScreen, moreFor, screensFor } from '../domain/access.ts';
 import { SummaryScreen } from '../features/summary/SummaryScreen.tsx';
 import { HouseholdProvider, HouseholdSwitcher, useHouseholdChoice } from './household.tsx';
@@ -206,6 +207,7 @@ function SignedIn({
   // appear in the navigation. The database enforces what each may read; this is
   // what is worth showing for what is left.
   const screen = allowedScreen(role, requestedScreen);
+  const homeScreen = screensFor(role)[0] ?? 'summary';
   const SCREENS = useMemo(
     () => screensFor(role).flatMap((id) => ALL_SCREENS.filter(([screenId]) => screenId === id)),
     [role],
@@ -269,12 +271,16 @@ function SignedIn({
         className={`app-bar inset-safe-top inset-safe-x mb-4.5 ${subTitle === null && screen !== 'holding' ? 'flex' : 'hide-narrow-flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2.5 pb-3.5`}
       >
         {/*
-          The name in full, never shortened — "if a label is tight, let the
-          platform truncate rather than inventing a variant". So it shrinks and
-          then ellipses rather than becoming "FFB". min-w-0 is what lets it
-          truncate at all inside a flex row.
+          The logo: the mark and the name as the owner drew them (docs/brand/README.md), named "famfinast" and linking to the role's first screen (the Overview, or Summary for a contributor or a viewer). It is
+          the page's h1, and it shrinks before it wraps; at large text the wordmark gives way to the mark alone (.app-logo-word in base.css).
         */}
-        <h1 className="app-title min-w-0 truncate">Family Finance Buddy</h1>
+        <HeaderLogo
+          home={homeScreen}
+          onOpenHome={() => {
+            setScreen(homeScreen);
+            window.scrollTo({ top: 0 });
+          }}
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           {/*

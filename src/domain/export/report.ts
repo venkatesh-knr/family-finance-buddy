@@ -695,7 +695,7 @@ function summary(
   const blocks: ReportBlock[] = [];
   cells.push({ row: 1, col: 1, value: `${meta.householdName} · summary`, style: 'title' });
   const stamp = formatDay(today);
-  cells.push({ row: 2, col: 1, value: `From Family Finance Buddy on ${stamp}.${meta.demo ? ' Sample figures, not a real household’s.' : ''}`, style: 'note' });
+  cells.push({ row: 2, col: 1, value: `From famfinast on ${stamp}.${meta.demo ? ' Sample figures, not a real household’s.' : ''}`, style: 'note' });
   let row = 4;
 
   if (inrTypes.length > 0) {
@@ -811,7 +811,7 @@ function readMe(meta: ReportMeta, today: string, present: readonly string[], lef
     cells.push({ row, col: 1, value: label, style: 'label' }, { row, col: 2, value: text });
     row += 1;
   };
-  cells.push({ row: row, col: 1, value: 'Family Finance Buddy · report', style: 'title' });
+  cells.push({ row: row, col: 1, value: 'famfinast · report', style: 'title' });
   row += 1;
   put('Household', meta.householdName);
   put('Made on', formatLongDay(today));

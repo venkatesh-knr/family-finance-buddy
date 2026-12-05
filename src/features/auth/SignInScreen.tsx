@@ -17,6 +17,7 @@ import {
   type TotpEnrolment,
 } from '../../repo/auth.ts';
 import { createAccountFromInvite } from '../../repo/invites.ts';
+import { SignInLogo } from '../../ui/Logo.tsx';
 import { Button, Card, Field, PasswordField, Problem } from '../../ui/primitives.tsx';
 
 export function SignInScreen({ stage, email }: { stage: AuthStage; email: string | null }) {
@@ -29,7 +30,7 @@ function Frame({ title, blurb, children }: { title: string; blurb: string; child
   return (
     <main className="mx-auto flex min-h-screen max-w-[420px] flex-col justify-center gap-4.5 px-[var(--gutter)] py-11">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-title">Family Finance Buddy</h1>
+        <SignInLogo />
         <p className="note">{blurb}</p>
       </div>
       <Card title={title}>{children}</Card>

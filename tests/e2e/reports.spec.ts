@@ -47,7 +47,7 @@ test('Download a report asks for a fresh code, then saves a report a person can 
 
   await confirm.getByLabel('Code from your authenticator app').fill(await freshCode());
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), confirm.getByRole('button', { name: 'Download a report' }).click()]);
-  expect(download.suggestedFilename()).toMatch(/^family-finance-buddy-report-.+-\d{4}-\d{2}-\d{2}(-sample)?\.xlsx$/);
+  expect(download.suggestedFilename()).toMatch(/^famfinast-report-.+-\d{4}-\d{2}-\d{2}(-sample)?\.xlsx$/);
 
   const path = testInfo.outputPath('report.xlsx');
   await download.saveAs(path);
@@ -77,7 +77,7 @@ test('Download the template saves a version 3 template with this household’s l
     page.waitForEvent('download', { timeout: 60_000 }),
     page.getByRole('region', { name: 'Download a report' }).getByRole('button', { name: 'Download the template' }).click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/^family-finance-buddy-template-.+(-sample)?\.xlsx$/);
+  expect(download.suggestedFilename()).toMatch(/^famfinast-template-.+(-sample)?\.xlsx$/);
   const path = testInfo.outputPath('template.xlsx');
   await download.saveAs(path);
 
@@ -113,7 +113,7 @@ test('the complete backup is in Settings under Data, says what it is for, and re
 
   await confirm.getByLabel('Code from your authenticator app').fill(await freshCode());
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), confirm.getByRole('button', { name: 'Download a complete backup' }).click()]);
-  expect(download.suggestedFilename()).toMatch(/^family-finance-buddy-.+-\d{4}-\d{2}-\d{2}(-sample)?\.xlsx$/);
+  expect(download.suggestedFilename()).toMatch(/^famfinast-.+-\d{4}-\d{2}-\d{2}(-sample)?\.xlsx$/);
   expect(download.suggestedFilename()).not.toContain('-report-');
   expect(download.suggestedFilename()).not.toContain('-template-');
 

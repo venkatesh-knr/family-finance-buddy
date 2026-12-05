@@ -1449,6 +1449,116 @@
   }
 
   /*
+   * The logo (docs/brand/README.md, src/ui/Logo.tsx). Two pairs of images are in the page and the theme decides which shows: Linen's, and the
+   * dark theme's. The rule is tokens.css's own: the system's preference, and an explicit choice over it.
+   */
+  .logo-linen {
+    align-items: center;
+    display: inline-flex;
+  }
+
+  .logo-night {
+    align-items: center;
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .logo-linen {
+      display: none;
+    }
+
+    :root:not([data-theme='light']) .logo-night {
+      display: inline-flex;
+    }
+  }
+
+  :root[data-theme='dark'] .logo-linen {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .logo-night {
+    display: inline-flex;
+  }
+
+  /*
+   * The header's logo. The heading holds a link, the link holds the pair, and the pair is sized in rem so it grows with the text and the
+   * header (which wraps) grows with it. The mark is a little taller than the bar's controls are wide; it sits inside their height, so the
+   * header's height is the controls', as before.
+   */
+  .app-logo-heading {
+    line-height: 1;
+  }
+
+  .app-logo {
+    align-items: center;
+    border-radius: var(--radius);
+    display: inline-flex;
+    min-height: 2.75rem;
+  }
+
+  .app-logo-pair {
+    gap: 0.625rem;
+  }
+
+  /* The bar's gradient is dropped in forced colours and its colour becomes the system's, which would leave a white mark on white. The logo keeps the bar's flat colour behind it. */
+  @media (forced-colors: active) {
+    .app-logo {
+      background: var(--bar);
+      forced-color-adjust: none;
+    }
+  }
+
+  .app-logo-mark {
+    block-size: 1.875rem;
+    flex: none;
+    inline-size: auto;
+  }
+
+  .app-logo-word {
+    block-size: 1.0625rem;
+    flex: none;
+    inline-size: auto;
+  }
+
+  /*
+   * At large text the name gives way to the mark alone, before the header would have to wrap it. It is asked of the header's own width, in
+   * rem: the same room is 375px at the usual size and 187px when the text is doubled, and it is the doubled text that does not fit.
+   */
+  .app-bar {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 19rem) {
+    .app-logo-word {
+      display: none;
+    }
+  }
+
+  /* The sign-in screen: the mark large, the name below it, centred on the page's ground. */
+  .signin-logo {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    margin-block-end: 0.5rem;
+  }
+
+  .signin-logo-pair {
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .signin-logo-mark {
+    block-size: 5.5rem;
+    inline-size: auto;
+  }
+
+  /* Never stretched: the height follows the width, which gives way before the screen does (the name is about 5.75 times as wide as it is tall). */
+  .signin-logo-word {
+    block-size: auto;
+    inline-size: min(10rem, calc(100vw - 2 * var(--gutter)));
+  }
+
+  /*
    * The app header and the screen bar are bars (docs/tokens.md §1, --bar-*): forest in Linen, dark at the edge and lighter towards the content, with
    * a rule on the edge that faces the page. Each element is styled with the bar's tokens rather than by resetting --ink for the whole bar, because
    * the account menu opens inside it and is a panel with the page's inks.

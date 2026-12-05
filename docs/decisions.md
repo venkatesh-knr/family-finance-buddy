@@ -703,3 +703,9 @@ The owner's answers to `docs/design/calendar.md` section 9, which is now decided
 - **PPF: the opening date is an input,** and the maturity is worked out from it (the fifteenth financial year after the year of opening; extensions are not modelled). Built as slice 6 of the Calendar.
 - **Card cycles, `card-cycles.md` section 12:** question 12 is **yes**: a due dated on a month's last day closes that month at month end, whatever its source. Question 14 is **warn, and the person decides**: an import that would change a month already closed by a typed due says so and lets the person import the statement or leave it out. Questions 11, 13 and 15 are open pending more detail.
 - **Card cycles questions 11, 13 and 15 (5 December 2026): the recommendations.** The statement date always starts the month after the card's last month-end close; a later first month is refused (migration `20261205140000_card_cycle_first_month.sql`, for review). A contributor may switch their own card under the same rule as an owner, the guard being internal. The wording that says a switch leaves closed months as they were replaces the board's *Every month will be worked out again* (a `decided` Departure).
+
+## The name and the logo (5 December 2026)
+
+- **The app is renamed famfinast** (family finance assist), in place of Family Finance Buddy. It is written lowercase everywhere, in running text as in the logo.
+- **The logo is the leaf F with the lowercase wordmark** (option A of `SampleDoc/LOGO/Famfinast Script F Comparison.png`): the mark traced from the owner's outline, two leaves in two tones with the inner leaf and three gold bars, then a divider and `famfinast` in two colours. No tagline. A script or calligraphic F was drawn and not chosen.
+- **The files and the rules are in `docs/brand/`** (`README.md`): the mark in five versions, the wordmark and the lockup in each colouring, the favicon and the installed-app icons. The app's theme (`docs/tokens.md`) does not change.

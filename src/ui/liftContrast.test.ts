@@ -119,6 +119,7 @@ describe('the tray as the stylesheet paints it', () => {
   it('keeps forced-color-adjust: none to Linen: both dark rules for the tray put the system colours back', () => {
     expect(base).toMatch(/:root:not\(\[data-theme='light'\]\) \.lift-tray \{[^}]*forced-color-adjust: auto;/);
     expect(base).toMatch(/:root\[data-theme='dark'\] \.lift-tray \{[^}]*forced-color-adjust: auto;/);
-    expect(base.match(/forced-color-adjust: none;/g)).toHaveLength(1);
+    // Counted for the tray's own rule: the header's logo (.app-logo) keeps its bar's colour the same way, and is not the tray.
+    expect(base.match(/\.lift-tray \{[^}]*forced-color-adjust: none;/g)).toHaveLength(1);
   });
 });

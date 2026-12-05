@@ -34,8 +34,9 @@ Two things cut across the stages and are worth stating once. Section 20's
 private entries are built end to end for expenses — the control, the policies,
 the audit rule and the security-definer totals — but the cross-member cases have
 only ever run against fixtures, because the live household has one member. And
-the generated app icons do not match the recommended concept; that is its own
-piece of work and blocks nothing.
+the generated app icons did not match the recommended concept; that piece of
+work is **done** (5 December 2026): the app is renamed famfinast and has its logo and its
+icons (`docs/brand/`, `docs/decisions.md`).
 
 ## 01. Why not risk-first
 
