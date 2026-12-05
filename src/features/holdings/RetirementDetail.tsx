@@ -11,7 +11,7 @@
 import { Select } from '../../ui/Select.tsx';
 import { useMemo, useState } from 'react';
 import { npsValue } from '../../domain/nps.ts';
-import { openedOnProblem, ppfBalance, type PpfView } from '../../domain/ppf.ts';
+import { openedOnProblem, ppfBalance, ppfMaturity, type PpfView } from '../../domain/ppf.ts';
 import { formatIsoDate, isIsoDate, type IsoDate } from '../../lib/dates.ts';
 import { formatMoney, money, parseAmountToMinor, type Money } from '../../lib/money.ts';
 import { formatQuantity, formatQuantityGrouped } from '../../lib/quantity.ts';
@@ -784,6 +784,11 @@ function PpfAccountForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Said on the field as it is typed, and the day it matures worked out once the day is one (docs/design/simple-layout.md section 3).
+  const openedProblem = openedOnProblem(openedOn, openingDate, today);
+  const maturity = openedProblem === null && openedOn.trim() !== '' ? ppfMaturity(openedOn) : null;
+  const openedHint = maturity === null ? 'Optional.' : `Matures ${formatIsoDate(maturity)}, 31 March of the fifteenth financial year after the one it opened in.`;
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setProblem(null);
@@ -865,6 +870,8 @@ function PpfAccountForm({
         <Field
           label="Opened on"
           type="date"
+          error={openedProblem}
+          hint={openedHint}
           value={openedOn}
           onChange={(event) => {
             setOpenedOn(event.target.value);

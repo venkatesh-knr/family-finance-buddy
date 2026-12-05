@@ -358,12 +358,18 @@ export function AddRetirement({
                   <>
                     <Field label="Bank or post office" maxLength={80} value={institution} onChange={(event) => { setInstitution(event.target.value); }} />
                     <Field label="Last four" maxLength={4} error={errors.last4 ?? null} value={last4} onChange={(event) => { setLast4(event.target.value); }} />
-                    <Field label="Opened on" type="date" error={errors.openedOn ?? null} value={openedOn} onChange={(event) => { setOpenedOn(event.target.value); }} />
-                    <p className="note">
-                      {maturity === null
-                        ? 'Optional. With it, the Calendar shows when the account matures. Without it, the Calendar says nothing about that.'
-                        : `It matures on ${formatIsoDate(maturity)}, 31 March of the fifteenth financial year after the one it opened in.`}
-                    </p>
+                    <Field
+                      label="Opened on"
+                      type="date"
+                      error={errors.openedOn ?? null}
+                      hint={
+                        maturity === null
+                          ? 'Optional. With it, the Calendar shows when the account matures. Without it, the Calendar says nothing about that.'
+                          : `It matures on ${formatIsoDate(maturity)}, 31 March of the fifteenth financial year after the one it opened in.`
+                      }
+                      value={openedOn}
+                      onChange={(event) => { setOpenedOn(event.target.value); }}
+                    />
                     {setAside}
                   </>
                 ),

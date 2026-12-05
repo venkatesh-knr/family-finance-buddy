@@ -237,9 +237,19 @@ test('a PPF’s opening day is refused after the day its balance is as at, and p
 
   // Optional, and says what it is for until it is given.
   await expect(form.getByText('Optional. With it, the Calendar shows when the account matures.')).toBeVisible();
-  // A day after the day the balance is as at is refused on the field, in words, and the form does not go on.
-  await form.getByLabel('Opened on').fill(`${String(Number(lastCreditDay().slice(0, 4)) + 1)}-01-01`);
-  await expect(form.getByText(/after the .* its balance is as at\.|after today\./)).toBeVisible();
+  // A day after the day the balance is as at, and not after today, is refused on the field with both days named (unless the balance is as at today).
+  const credit = lastCreditDay();
+  const dayAfter = new Date(`${credit}T00:00:00Z`);
+  dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  if (dayAfter.toISOString().slice(0, 10) <= today) {
+    await form.getByLabel('Opened on').fill(dayAfter.toISOString().slice(0, 10));
+    await expect(form.getByText(/^The account cannot have opened on .*, after the .* its balance is as at\.$/)).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Add the PPF' })).toBeDisabled();
+  }
+  // A day after today is refused too.
+  await form.getByLabel('Opened on').fill(`${String(Number(credit.slice(0, 4)) + 2)}-01-01`);
+  await expect(form.getByText('It cannot have opened on a day after today.')).toBeVisible();
   await expect(form.getByRole('button', { name: 'Add the PPF' })).toBeDisabled();
 
   await form.getByLabel('Opened on').fill(openedOn);

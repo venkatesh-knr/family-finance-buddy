@@ -30,6 +30,8 @@ export interface CalendarData {
   readonly sources: CalendarSources;
   /** Holdings that are bonds, so a maturity wears the bond's tile and not the deposit's. */
   readonly bondIds: ReadonlySet<string>;
+  /** Holdings that are retirement schemes (a PPF), so a maturity wears the retirement tile. */
+  readonly retirementIds: ReadonlySet<string>;
   /** The kinds of record that could not be read, in words: "policies", "deposits and bonds". */
   readonly unread: readonly string[];
   readonly reload: () => void;
@@ -145,5 +147,7 @@ export function useCalendar(householdId: string | null): CalendarData {
 
   const bondIds = useMemo(() => new Set(fixedIncome.terms.filter((terms) => terms.kind === 'bond').map((terms) => terms.holdingId)), [fixedIncome]);
 
-  return { today, loading, viewerMemberId, members, sources, bondIds, unread, reload: () => void load() };
+  const retirementIds = useMemo(() => new Set(sources.schemes.map((scheme) => scheme.id)), [sources]);
+
+  return { today, loading, viewerMemberId, members, sources, bondIds, retirementIds, unread, reload: () => void load() };
 }

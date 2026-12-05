@@ -147,7 +147,7 @@ export function CalendarScreen({ privacy, householdId }: { privacy: boolean; hou
                 <section key={panel.day} className="card cal-day" aria-label={panel.title}>
                   <h3 className="cal-day-title">{panel.title}</h3>
                   {panel.events.map((event) => (
-                    <EventRow key={`${event.source.kind}-${event.source.id}-${event.day}-${event.kind}`} event={event} privacy={privacy} bondIds={data.bondIds} />
+                    <EventRow key={`${event.source.kind}-${event.source.id}-${event.day}-${event.kind}`} event={event} privacy={privacy} bondIds={data.bondIds} retirementIds={data.retirementIds} />
                   ))}
                 </section>
               ))}

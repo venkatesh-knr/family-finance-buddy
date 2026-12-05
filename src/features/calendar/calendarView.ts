@@ -39,11 +39,12 @@ export function kindWord(event: Pick<CalendarEvent, 'kind' | 'renews'>): string 
 }
 
 /** Which tile a row wears: an asset's own where the event is one, and a plain arrow for money going out or coming in. */
-export type EventTile = 'deposit' | 'bond' | 'insurance' | 'payment' | 'expected';
+export type EventTile = 'deposit' | 'bond' | 'retirement' | 'insurance' | 'payment' | 'expected';
 
-export function eventTile(event: Pick<CalendarEvent, 'kind' | 'source'>, holdingKindIsBond: boolean): EventTile {
+export function eventTile(event: Pick<CalendarEvent, 'kind' | 'source'>, holdingKindIsBond: boolean, holdingIsRetirement = false): EventTile {
   switch (event.kind) {
     case 'matures':
+      if (holdingIsRetirement) return 'retirement';
       return holdingKindIsBond ? 'bond' : 'deposit';
     case 'coupon':
       return 'bond';
