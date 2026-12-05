@@ -15,7 +15,7 @@ set search_path to extensions, public, pg_catalog;
 
 begin;
 
-select plan(10);
+select plan(9);
 
 -- ============================================================== the fixture
 --
@@ -91,7 +91,7 @@ select lives_ok(
 
 update public.ppf_account set opened_on = date '2015-08-10' where holding_id = 'b6000000-0000-4000-8000-000000000001';
 
--- ============================================== who reads and sets it (7)
+-- ============================================== who reads and sets it (6)
 
 set local role authenticated;
 set local request.jwt.claim.sub to 'c6000000-0000-4000-8000-0000000000a1';
@@ -132,9 +132,9 @@ select is(
 reset role;
 set local role anon;
 
-select is(
-  (select count(*)::int from public.ppf_account),
-  0,
+select throws_ok(
+  $q$ select count(*) from public.ppf_account $q$,
+  '42501'::char(5), null::text,
   'and the publishable key alone reaches nothing'
 );
 
