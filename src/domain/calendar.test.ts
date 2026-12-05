@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../lib/money.ts';
 import type { IsoDate } from '../lib/dates.ts';
-import { calendarEvents, cardDueShown, type CalendarEvent, type CalendarSources, type CardDueSource, type FixedIncomeSource, type LoanSource, type PolicySource, type RuleSource } from './calendar.ts';
+import { calendarEvents, cardDueShown, type CalendarEvent, type CalendarSources, type CardDueSource, type FixedIncomeSource, type LoanSource, type PolicySource, type RuleSource, type SchemeSource } from './calendar.ts';
 import type { FixedIncomePosition } from './fixed-income.ts';
 
 /**
@@ -12,7 +12,7 @@ const inr = (minor: number) => money(BigInt(minor), 'INR');
 const usd = (minor: number) => money(BigInt(minor), 'USD');
 const day = (value: string) => value as IsoDate;
 
-const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [] };
+const none: CalendarSources = { fixedIncome: [], policies: [], expenseRules: [], incomeRules: [], cardDues: [], loans: [], schemes: [] };
 const viewer = { memberId: 'me' };
 
 const deposit = (over: Partial<FixedIncomePosition> = {}): FixedIncomePosition => ({
@@ -104,6 +104,16 @@ const loan = (over: Partial<LoanSource> = {}): LoanSource => ({
   cadence: 'monthly',
   dueDay: 5,
   isClosed: false,
+  ...over,
+});
+
+const scheme = (over: Partial<SchemeSource> = {}): SchemeSource => ({
+  id: 'p1',
+  title: 'PPF (SBI)',
+  memberId: 'me',
+  visibility: 'household',
+  isArchived: false,
+  maturesOn: day('2031-03-31'),
   ...over,
 });
 
@@ -485,5 +495,38 @@ describe('a loan’s due day (calendar.md section 9, question 4)', () => {
 
   it('CAL-I1 — is derived: moving the due day moves the event, and nothing is kept', () => {
     expect(monthly({ dueDay: 12 })[0]?.day).toBe('2026-12-12');
+  });
+});
+
+describe('a scheme’s maturity (calendar.md section 9, question 7; PPF first)', () => {
+  const at = (over: Partial<SchemeSource> = {}, today = '2031-02-10', to = '2031-06-30') => read({ schemes: [scheme(over)] }, today, today, to);
+
+  it('is an event on the day it matures, with no amount: the balance then needs rates not yet notified', () => {
+    const events = at();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ day: '2031-03-31', kind: 'matures', title: 'PPF (SBI)', overdue: false, daysAway: 49, source: { kind: 'holding', id: 'p1' } });
+    expect(events[0]?.amount).toBeNull();
+  });
+
+  it('is in the window only, and is not shown once it has passed, since an account can be extended and nothing says it was not', () => {
+    expect(at({}, '2031-02-10', '2031-03-30')).toEqual([]);
+    expect(at({}, '2031-04-01', '2031-09-30')).toEqual([]);
+  });
+
+  it('CAL-I3 — has none for an account with no opening day, which is not guessed', () => {
+    expect(at({ maturesOn: null })).toEqual([]);
+  });
+
+  it('CAL-I6 — has none for an archived account', () => {
+    expect(at({ isArchived: true })).toEqual([]);
+  });
+
+  it('CAL-I4 — is the viewer’s to see only if the account is: another member’s personal account is left out', () => {
+    expect(at({ memberId: 'other', visibility: 'personal' })).toEqual([]);
+    expect(at({ memberId: 'other', visibility: 'household' })).toHaveLength(1);
+  });
+
+  it('CAL-I1 — is derived: a different date moves the event, and nothing is kept', () => {
+    expect(at({ maturesOn: day('2031-04-15') })[0]?.day).toBe('2031-04-15');
   });
 });

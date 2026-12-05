@@ -104,6 +104,17 @@ export interface LoanSource extends Owned {
   readonly isClosed: boolean;
 }
 
+/**
+ * A scheme's maturity: PPF's fifteenth financial year (`ppfMaturity`), and others as they gain a date (calendar.md section 9, question 7). The source is the holding, so a row opens it. The event has no
+ * amount: what the account is worth on the day needs rates not yet notified, and the calendar does not guess one (CAL-I3). A maturity that has passed is not shown, since an account can be extended
+ * and nothing says it was not.
+ */
+export interface SchemeSource extends Owned {
+  readonly isArchived: boolean;
+  /** The day it matures; null where there is no opening day to work it from. */
+  readonly maturesOn: IsoDate | null;
+}
+
 export interface CalendarSources {
   readonly fixedIncome: readonly FixedIncomeSource[];
   readonly policies: readonly PolicySource[];
@@ -111,6 +122,7 @@ export interface CalendarSources {
   readonly incomeRules: readonly RuleSource[];
   readonly cardDues: readonly CardDueSource[];
   readonly loans: readonly LoanSource[];
+  readonly schemes: readonly SchemeSource[];
 }
 
 const MONTHS: Record<Cadence, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
@@ -209,6 +221,13 @@ export function calendarEvents(input: {
     if (!visible(source) || source.isArchived) continue;
     if (!cardDueShown(source, null, today) || (source.dueOn >= today && !inWindow(source.dueOn))) continue;
     push({ source: { kind: 'card', id: source.id }, memberId: source.memberId, title: source.title, amount: source.amount, kind: 'payment', day: source.dueOn });
+  }
+
+  for (const source of sources.schemes) {
+    if (!visible(source) || source.isArchived || source.maturesOn === null) continue;
+    if (source.maturesOn >= today && inWindow(source.maturesOn)) {
+      push({ source: { kind: 'holding', id: source.id }, memberId: source.memberId, title: source.title, amount: null, kind: 'matures', day: source.maturesOn });
+    }
   }
 
   // A loan's instalment: its day of each month, from today's month on, and none that has already gone by.

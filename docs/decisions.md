@@ -694,4 +694,12 @@ The owner's answers to `docs/design/calendar.md` section 9, which is now decided
 - **Premium and renewal** (8). **One event, the premium**, saying *Renews* where it is the renewal.
 - **Lead times** (9). Left as they are until push reminders exist.
 - **Amounts on a day** (10). Each is shown **on its own row, with no day total**. Never added across currencies (CAL-I5).
+
+## Calendar and card cycles, the owner's answers (5 December 2026)
+
+- **A done mark on events: left for now.** Nothing is designed or built; a card paid on time still says *Check:* for its seven days (`docs/design/calendar.md` section 9, slice 4).
+- **Loans: kept simple.** A loan shows its reminder in each month it has an instalment, as built (a monthly loan with a day). No month is asked for a loan that is not monthly, an instalment already paid is not left off, and the second row a typed EMI rule gives is accepted.
+- **Advance tax: an input for what has been paid.** The household can enter the advance tax it has paid, and the instalments due are worked out from that. The design comes first (`docs/design/calendar.md` slice 6; a design document for advance tax); where it is recorded and whose it is are its questions.
+- **PPF: the opening date is an input,** and the maturity is worked out from it (the fifteenth financial year after the year of opening; extensions are not modelled). Built as slice 6 of the Calendar.
+- **Card cycles, `card-cycles.md` section 12:** question 12 is **yes**: a due dated on a month's last day closes that month at month end, whatever its source. Question 14 is **warn, and the person decides**: an import that would change a month already closed by a typed due says so and lets the person import the statement or leave it out. Questions 11, 13 and 15 are open pending more detail.
 - **Card cycles questions 11, 13 and 15 (5 December 2026): the recommendations.** The statement date always starts the month after the card's last month-end close; a later first month is refused (migration `20261205140000_card_cycle_first_month.sql`, for review). A contributor may switch their own card under the same rule as an owner, the guard being internal. The wording that says a switch leaves closed months as they were replaces the board's *Every month will be worked out again* (a `decided` Departure).

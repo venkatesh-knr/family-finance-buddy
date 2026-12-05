@@ -19,7 +19,7 @@
  * withdrawal is an entry with a negative amount and is taken into the lowest balance, which is all the convention needs.
  */
 
-import type { IsoDate } from '../lib/dates.ts';
+import { isIsoDate, type IsoDate } from '../lib/dates.ts';
 import { minorUnitExponent, money, type Money } from '../lib/money.ts';
 
 export interface PpfEntry {
@@ -219,4 +219,18 @@ export function ppfMonthEndReadings(
   }
 
   return { readings, skipped };
+}
+
+/**
+ * The day a PPF account matures: 31 March of the fifteenth financial year after the one it was opened in. An account opened on 10 August 2015 is in 2015-16, which ends on 31 March 2016, so it matures
+ * on 31 March 2031; one opened on 1 April 2016 is in 2016-17 and matures on 31 March 2032. Extensions, in blocks of five years, are not modelled. Null where the opening day is not a date, since
+ * nothing is guessed (CAL-I3). Pure: the opening day in, the maturity out.
+ */
+export function ppfMaturity(openedOn: string): IsoDate | null {
+  if (!isIsoDate(openedOn)) return null;
+  const year = Number(openedOn.slice(0, 4));
+  const month = Number(openedOn.slice(5, 7));
+  // The financial year runs 1 April to 31 March, so April to December are in the year that ends the next March.
+  const yearEnds = month >= 4 ? year + 1 : year;
+  return `${String(yearEnds + 15)}-03-31` as IsoDate;
 }
