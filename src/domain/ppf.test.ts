@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money } from '../lib/money.ts';
-import { ppfBalance, ppfMonthEndReadings, type PpfEntry, type PpfRate } from './ppf.ts';
+import { ppfBalance, ppfMaturity, ppfMonthEndReadings, type PpfEntry, type PpfRate } from './ppf.ts';
 
 /**
  * A PPF account's balance, from what was put in and the rate the government notified.
@@ -292,5 +292,26 @@ describe('the PPF readings Close month writes', () => {
     );
     expect(readings.map((r) => r.holdingId)).toEqual(['a', 'c']);
     expect(skipped).toEqual([{ holdingId: 'late', why: 'not-started' }]);
+  });
+});
+
+describe('when a PPF account matures', () => {
+  it('is 31 March of the fifteenth financial year after the one it opened in', () => {
+    // Opened in 2015-16, which ends 31 March 2016: fifteen years on is 31 March 2031.
+    expect(ppfMaturity('2015-08-10')).toBe('2031-03-31');
+    expect(ppfMaturity('2015-04-01')).toBe('2031-03-31');
+    expect(ppfMaturity('2016-03-31')).toBe('2031-03-31');
+  });
+
+  it('moves to the next year from 1 April, the first day of the next financial year', () => {
+    expect(ppfMaturity('2016-04-01')).toBe('2032-03-31');
+    expect(ppfMaturity('2024-04-01')).toBe('2040-03-31');
+    expect(ppfMaturity('2025-01-15')).toBe('2040-03-31');
+  });
+
+  it('refuses a date that is not a date, with null and not a guess', () => {
+    expect(ppfMaturity('')).toBeNull();
+    expect(ppfMaturity('2015-13-40')).toBeNull();
+    expect(ppfMaturity('10-08-2015')).toBeNull();
   });
 });

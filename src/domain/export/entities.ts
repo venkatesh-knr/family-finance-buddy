@@ -400,6 +400,8 @@ export const ENTITIES: readonly Entity[] = [
     scope: 'household',
     upload: 'rows',
     rowKey: ['holding_id'],
+    // The day the account was opened (calendar.md slice 6): read by the Calendar only, for the maturity. A backup comes back without it until the owner decides it should travel.
+    leftOut: ['opened_on'],
     columns: [id('holding_id', 'holding'), text('institution'), text('account_last4'), date('opening_date'), money('opening_balance_minor'), currency(), text('note')],
   },
   {
