@@ -76,3 +76,14 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 ## card-cycles.md
 
 - CY-I11 — not built: the first-cycle state *started from the statement's previous balance* is not said apart from a cycle, since a balance does not record whether it was a statement's printed previous balance; the other states are said in the close and on the month card (card-cycles.md §8.2, slice 5) — 2026-11-20
+
+## advance-tax.md
+
+- AT-I1 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I2 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I3 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I4 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I5 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I6 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I7 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+- AT-I8 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
