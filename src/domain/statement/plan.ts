@@ -160,6 +160,25 @@ export function planImport(
   };
 }
 
+/**
+ * The plan with some rows taken out, for a statement the person chose to leave out (card-cycles.md section 12, question 14): nothing is written for its rows and no answer is waited for. The
+ * rows are named by their place in the rows read together, as everywhere here, and `rowCount` is how many there are: the rows left alone are counted again over the ones that remain.
+ */
+export function withoutRows(plan: ImportPlan, isLeftOut: (index: number) => boolean, rowCount: number): ImportPlan {
+  const writes = plan.writes.filter((write) => !isLeftOut(write.index));
+  const undecided = plan.undecided.filter((index) => !isLeftOut(index));
+  const count = (kind: PlannedWrite['kind']): number => writes.filter((write) => write.kind === kind).length;
+  const handled = new Set([...writes.map((write) => write.index), ...undecided]);
+  const skip = Array.from({ length: rowCount }, (_none, index) => index).filter((index) => !isLeftOut(index) && !handled.has(index)).length;
+  return {
+    writes,
+    undecided,
+    counts: { create: count('create'), credit: count('credit'), move: count('move'), witness: count('witness'), skip, undecided: undecided.length },
+    canCommit: undecided.length === 0 && writes.length > 0,
+    nothingToWrite: undecided.length === 0 && writes.length === 0,
+  };
+}
+
 /** Why a line is not imported, in words a person can act on. A guess says so, and says what to do if it is wrong. */
 export function skipWords(reason: SkipReason, sure: boolean, moneyIn = false): string {
   if (moneyIn && !sure) {

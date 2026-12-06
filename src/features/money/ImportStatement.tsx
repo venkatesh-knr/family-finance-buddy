@@ -15,10 +15,10 @@ import { parsePdfStatement, parseTextStatement } from '../../domain/statement/de
 import type { ParsedStatement, StatementKind } from '../../domain/statement/common.ts';
 import { matchStatement, type MatchResult } from '../../domain/statement/match.ts';
 import { findMoves } from '../../domain/statement/moves.ts';
-import { personalCredits, planImport, resolveRows, type Decision } from '../../domain/statement/plan.ts';
+import { personalCredits, planImport, resolveRows, withoutRows, type Decision } from '../../domain/statement/plan.ts';
 import { cardDueShown } from '../../domain/calendar.ts';
 import { cardPaymentDue } from '../../domain/statement/cardDue.ts';
-import { cardNotes, statedBalances, type CycleEnds } from '../../domain/statement/statedBalance.ts';
+import { cardNotes, changesClosedMonth, statedBalances, type CycleEnds } from '../../domain/statement/statedBalance.ts';
 import { suggestCategories, suggestionWords, type Suggestion } from '../../domain/statement/suggestCategory.ts';
 import { CREDIT_CATEGORIES, CREDIT_LABEL, type CreditCategory } from '../../domain/credit.ts';
 import { formatShortDate, istCalendarDate } from '../../lib/dates.ts';
@@ -29,11 +29,11 @@ import { readStatementPages } from '../../lib/statement-pdf.ts';
 import { verifyTotpCode } from '../../repo/auth.ts';
 import { commitImport, commitMoves, periodOf, readCategoryContext, readMatchingContext, type MatchingContext } from '../../repo/statementImport.ts';
 import { Field, PasswordField, Problem, RequiredKey } from '../../ui/primitives.tsx';
-import { monthWord } from './closeMonth.ts';
+import { isClosed, monthWord, type ClosedWithout } from './closeMonth.ts';
 import { Select } from '../../ui/Select.tsx';
 import { Stepper } from '../../ui/Stepper.tsx';
 import { monthYear, firstStatementMonth, statementBeforeFirstMonth } from './cardCycleStart.ts';
-import { cardNoteWords, emiDebtWords, paymentDueWords, previewRows, type PaymentDueState, statementDateChoice, type PreviewGroup, type PreviewRow } from './statementPreview.ts';
+import { cardNoteWords, closedMonthWords, emiDebtWords, paymentDueWords, previewRows, type PaymentDueState, statementDateChoice, type PreviewGroup, type PreviewRow } from './statementPreview.ts';
 import { cardDebtName, syncCardEmiDebts } from './cardEmiDebt.ts';
 import type { AccountsData } from './useAccounts.ts';
 
@@ -79,7 +79,20 @@ interface Read {
 /** How many problems a refused statement lists before saying how many more there are. */
 const PROBLEMS_SHOWN = 8;
 
-export function ImportStatement({ data, privacy, onDone, onCancel }: { data: AccountsData; privacy: boolean; onDone: (said: string) => void; onCancel: () => void }) {
+export function ImportStatement({
+  data,
+  privacy,
+  closedWithout = [],
+  onDone,
+  onCancel,
+}: {
+  data: AccountsData;
+  privacy: boolean;
+  /** The cards the household closed a month without, which the Money screen counts a month closed by: a month is closed here as it is there. */
+  closedWithout?: ClosedWithout;
+  onDone: (said: string) => void;
+  onCancel: () => void;
+}) {
   const [files, setFiles] = useState<readonly File[]>([]);
   const [password, setPassword] = useState('');
   // The place in the chosen files of one that is protected and waits for its password.
@@ -94,6 +107,8 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
   const [statementDateFor, setStatementDateFor] = useState<ReadonlySet<string>>(new Set());
   // The cards whose converted EMIs the person chose not to add to the household's debts, by the card's last four. Adding is the default (card-cycles.md 4a).
   const [emiDebtOff, setEmiDebtOff] = useState<ReadonlySet<string>>(new Set());
+  // The statements the person chose to leave out of the import, by their place among the files read: one that would change a month already closed is offered this (card-cycles.md section 12, question 14).
+  const [leftOut, setLeftOut] = useState<ReadonlySet<number>>(new Set());
   // The category a person chose for a row, where it differs from the suggestion; an empty string is no category.
   const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(new Map());
   const [label, setLabel] = useState('');
@@ -174,7 +189,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
   const rowsAll = flat.map((entry) => entry.row);
   const gpayWithOthers = reads.length > 1 && reads.some((read) => read.statement.kind === 'gpay_pdf');
   // A move is a debit on one bank account and a credit of the same amount on another: found across the statements read together, and offered, never taken for certain.
-  const moves = findMoves(flat.map((entry) => ({ row: entry.row, bank: reads[entry.statement]?.statement.accountType === 'bank' && reads[entry.statement]?.statement.kind !== 'gpay_pdf' })));
+  const moves = findMoves(flat.map((entry) => ({ row: entry.row, bank: !leftOut.has(entry.statement) && reads[entry.statement]?.statement.accountType === 'bank' && reads[entry.statement]?.statement.kind !== 'gpay_pdf' })));
 
   // What each row will be filed under: what the person chose, or the suggestion, or nothing.
   const categoryOf = (index: number): string | null => {
@@ -188,7 +203,9 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
     return at === undefined ? null : (reads[at.statement]?.suggestions[at.local]?.categoryId ?? null);
   };
   const categories = new Map(flat.map((_entry, index) => [index, categoryOf(index)] as const));
-  const plan = reads.length === 0 ? null : planImport(rowsAll, decisions, categories, moves);
+  const fullPlan = reads.length === 0 ? null : planImport(rowsAll, decisions, categories, moves);
+  // A statement left out writes nothing and is not waited on for an answer.
+  const plan = fullPlan === null || leftOut.size === 0 ? fullPlan : withoutRows(fullPlan, (index) => leftOut.has(flat[index]?.statement ?? -1), rowsAll.length);
   // Money in that would be private can be written only under the member it belongs to: for someone else it is said here, and the import waits.
   const blockedMoneyIn = plan === null || memberId === data.viewer.memberId ? 0 : personalCredits(plan.writes, visibility);
   // The payment a card statement asks for, for the Calendar (docs/design/calendar.md section 9, question 5). It is recorded with the statement, and a statement with nothing else new is still
@@ -215,14 +232,14 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
   const dueIsNew = (read: Read): boolean => dueWrites(read) && dueState(read) === 'new';
   // An owner and a partner have the Calendar; a contributor's dues are for the household's.
   const seesCalendar = data.viewer.role === 'owner' || data.viewer.role === 'partner';
-  const dueToRecord = plan !== null && plan.undecided.length === 0 && reads.some(dueIsNew);
+  const dueToRecord = plan !== null && plan.undecided.length === 0 && reads.some((read, at) => !leftOut.has(at) && dueIsNew(read));
   const canCommit = plan !== null && (plan.canCommit || dueToRecord) && blockedMoneyIn === 0 && !gpayWithOthers;
   const existingAll = reads.flatMap((read) => read.context.existing);
-  const rows = reads.length === 0 ? [] : previewRows(rowsAll, decisions, existingAll, moves);
+  const rows = reads.length === 0 ? [] : previewRows(rowsAll, decisions, existingAll, moves).filter((row) => !leftOut.has(flat[row.index]?.statement ?? -1));
   const blocked = reads.some((read) => read.statement.problems.length > 0);
   const everyFileRead = files.length > 0 && reads.length === files.length;
   const accountsFor = (read: Read) => read.matched.accountsToAdd.map((account) => (statementDateFor.has(account.last4) && account.type === 'card' ? { ...account, cycleEnds: 'statement' as const } : account));
-  const accountsToAdd = [...new Map(reads.flatMap((read) => accountsFor(read)).map((account) => [account.last4, account] as const)).values()];
+  const accountsToAdd = [...new Map(reads.filter((_read, at) => !leftOut.has(at)).flatMap((read) => accountsFor(read)).map((account) => [account.last4, account] as const)).values()];
   const many = reads.length > 1;
 
   // What each statement states of its account's balance, which the close reads, and what the preview says of it. A card that closes on its statement date (already, or because the person
@@ -291,6 +308,17 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
       previousDueOf(read),
     );
   };
+  /** A statement that would change a month already closed: the closed month's figure and the typed due it would replace, for the person to decide on (card-cycles.md section 12, question 14). */
+  const closedChangeOf = (read: Read) => {
+    const known = cardOf(read);
+    return changesClosedMonth(
+      read.statement,
+      cycleOf(read),
+      known === undefined ? [] : read.context.cardDues.filter((due) => due.accountId === known.id && due.source === 'typed'),
+      (month) => isClosed({ month, accounts: data.accounts, balances: data.balances, closedWithout }),
+      known === undefined ? [] : read.context.cardDues.filter((due) => due.accountId === known.id && due.source === 'statement'),
+    );
+  };
   /** Whether this statement's card can be switched here: it is a card, it closes at month end now, and the statement is not dated on a month end (which closes that month already). */
   const canSwitch = (read: Read): boolean =>
     read.statement.accountType === 'card' && cardOf(read)?.cycleEnds !== 'statement' && (switched(read) || notesOf(read).some((note) => note.kind === 'gives-nothing'));
@@ -304,6 +332,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
     setDecisions(new Map());
     setStatementDateFor(new Set());
     setEmiDebtOff(new Set());
+    setLeftOut(new Set());
     setChosen(new Map());
     setProblem(null);
     if (picked.length > 0) void readFrom(picked, 0, '', []);
@@ -324,6 +353,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
       const needed = new Set(plan.writes.flatMap((write) => (write.kind === 'move' ? [flat[moves.find((pair) => pair.debit === write.index)?.credit ?? -1]?.statement ?? -1] : [])));
       const batches = new Map<number, string>();
       for (const [at, read] of reads.entries()) {
+        if (leftOut.has(at)) continue;
         const writes = plan.writes.filter((write) => flat[write.index]?.statement === at);
         if (writes.length === 0 && !needed.has(at) && !dueIsNew(read)) continue;
         const dates = read.statement.lines.map((line) => line.date);
@@ -363,7 +393,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
         }),
       });
       // A card's EMI plans as one debt, from what its statements now say: made for a card whose conversions the person did not untick, and kept for one that has it (CY-I17).
-      const addDebtFor = new Set(reads.flatMap((read, at) => (emiOffer(read, at) === null || read.statement.last4 === null || emiDebtOff.has(read.statement.last4) ? [] : [read.statement.last4])));
+      const addDebtFor = new Set(reads.flatMap((read, at) => (leftOut.has(at) || emiOffer(read, at) === null || read.statement.last4 === null || emiDebtOff.has(read.statement.last4) ? [] : [read.statement.last4])));
       let debts = 0;
       try {
         debts = await syncCardEmiDebts({ householdId: data.household.id, role: data.viewer.role, add: (card) => card.last4 !== null && addDebtFor.has(card.last4) });
@@ -643,11 +673,14 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                   const notes = notesOf(read);
                   const onItsDate = cycleOf(read) === 'statement';
                   const due = dueWrites(read) ? dueOf(read) : null;
-                  if (balances.length === 0 && notes.length === 0 && emiOffer(read, at) === null && due === null) return null;
+                  const closedChange = closedChangeOf(read);
+                  // A statement that is left out writes nothing, so nothing of what it would have written is said: only the choice, and that it is left out.
+                  const kept = !leftOut.has(at);
+                  if (balances.length === 0 && notes.length === 0 && emiOffer(read, at) === null && due === null && closedChange === null) return null;
                   const amount = (minor: bigint): string => (read.statement.accountType === 'card' && minor < 0n ? `${show(-minor)} in credit` : show(minor));
                   return (
                     <div key={at} data-testid="statement-balances">
-                      {balances.length > 0 && (
+                      {kept && balances.length > 0 && (
                         <>
                           <h3 className="label">
                             {read.statement.accountType === 'card'
@@ -674,19 +707,53 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           </p>
                         </>
                       )}
-                      {notes.map((note) => (
+                      {kept && notes.map((note) => (
                         <p key={note.kind + note.asAt} className="note mt-1" data-testid="statement-card-note">
                           {cardNoteWords(note, { amount, date: formatShortDate, month: (day) => monthWord(day.slice(0, 7)) })}
                         </p>
                       ))}
-                      {due !== null && (
+                      {closedChange !== null && (
+                        <div className="mt-1.5" data-testid="statement-closed-change">
+                          <p className="note">{closedMonthWords(closedChange, { amount, date: formatShortDate, month: (day) => monthWord(day.slice(0, 7)) })}</p>
+                          <div className="segmented mt-1" style={{ flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label={`This statement, for ${monthWord(closedChange.month)}`}>
+                            <button
+                              type="button"
+                              aria-pressed={!leftOut.has(at)}
+                              onClick={() => {
+                                setLeftOut((was) => {
+                                  const next = new Set(was);
+                                  next.delete(at);
+                                  return next;
+                                });
+                              }}
+                            >
+                              Import this statement
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={leftOut.has(at)}
+                              onClick={() => {
+                                setLeftOut((was) => new Set(was).add(at));
+                              }}
+                            >
+                              Leave this statement out
+                            </button>
+                          </div>
+                          {leftOut.has(at) && (
+                            <p className="note mt-1" data-testid="statement-left-out">
+                              This statement is left out: nothing in it is imported, and {monthWord(closedChange.month)} stays as it was closed.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {kept && due !== null && (
                         <p className="note mt-1" data-testid="statement-payment-due">
                           {paymentDueWords(due, dueState(read), seesCalendar ? 'calendar' : 'household', { amount, date: formatShortDate })}
                         </p>
                       )}
                       {(() => {
                         const offer = emiOffer(read, at);
-                        if (offer === null) return null;
+                        if (offer === null || !kept) return null;
                         const words = emiDebtWords(offer, show);
                         return words.label === null ? (
                           <>
@@ -719,7 +786,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           </>
                         );
                       })()}
-                      {canSwitch(read) && read.statement.last4 !== null && (
+                      {kept && canSwitch(read) && read.statement.last4 !== null && (
                         <>
                           <button
                             type="button"
