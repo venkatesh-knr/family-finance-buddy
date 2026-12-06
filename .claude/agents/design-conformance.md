@@ -50,6 +50,7 @@ When two documents disagree, this is the order. Say which one you applied.
    lists**, so on what it amends this document applies; a household with no card on its statement date must see no change, CY-I1),
    `docs/design/calendar.md` (what falls due and when: a view with no table of its own, derived from the dated records, an agenda and not a month
    grid; **decided by the owner on 29 November 2026, every question in its section 9 answered, and built in the slices of its section 10**, so read `docs/build-plan.md` and `conformance.md` for which are built),
+   `docs/design/advance-tax.md` (the advance tax a member has paid and the instalments due, slice 6c of the Calendar; **written 6 December 2026 and proposed: its section 9 awaits the owner's answers, so its recommendations are not yet requirements**; not built),
    `docs/design/gold.md` (the gold kind and the jeweller's gold savings scheme; not built),
    `docs/design/detail-level.md` (the per-viewer detail preference) and
    `docs/design/holdings.md` (how Holdings lists, groups, filters and opens a
