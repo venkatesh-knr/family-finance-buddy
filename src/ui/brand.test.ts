@@ -22,12 +22,13 @@ const manifest = JSON.parse(read('public/manifest.webmanifest')) as {
 };
 
 describe('the name', () => {
-  it('is famfinast, in full and lowercase, in the page, the manifest and the package', () => {
+  it('is famfinast, in full and lowercase, in the page and the manifest; the package keeps its technical name', () => {
     expect(html).toMatch(/<title>famfinast<\/title>/);
     expect(html).toMatch(/apple-mobile-web-app-title" content="famfinast"/);
     expect(manifest.name).toBe('famfinast');
     expect(manifest.short_name).toBe('famfinast');
-    expect((JSON.parse(read('package.json')) as { name: string }).name).toBe('famfinast');
+    // The package, the repository and the code keep the technical name and its slug (the maintainer, 6 December 2026).
+    expect((JSON.parse(read('package.json')) as { name: string }).name).toBe('family-finance-buddy');
     expect(html).not.toMatch(/Family Finance Buddy/);
   });
 });

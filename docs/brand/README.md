@@ -14,14 +14,14 @@ plain lowercase beside it. There is no tagline. A script or calligraphic F is no
   - three gold bars rising beside it, the tallest with a sloped top.
 - **The wordmark: `famfinast`, always lowercase.** "fam" and "finast" in two colours. Set in
   Outfit 600 (SIL Open Font License) and converted to outlines, so the app loads no extra font.
-- **The lockup:** the mark, a thin vertical divider, then the wordmark.
+- **The lockup:** the mark, a thin vertical divider, then the wordmark. The divider is always there, in the app's header too.
 
 ## Colours
 
 | Part | On white | On navy (#0B1E3F) | On the app's forest header |
 |---|---|---|---|
-| Leaves | teal #17A592 to navy #13496B, inner tones #1E6A80 / #0B3653 | brighter: #22C3AA to #2271A0 | white, with soft shadow tones |
-| Bars | gold #EDBA52 to #C08D2C | gold #F4C25A to #D49A30 | white |
+| Leaves | teal #17A592 to navy #13496B, inner tones #1E6A80 / #0B3653 | brighter: #22C3AA to #2271A0 | mint #9BEBD3 to #4CC7A6, inner tones #2E9C86 / #1A6B5E |
+| Bars | gold #EDBA52 to #C08D2C | gold #F4C25A to #D49A30 | gold #F4C25A to #D49A30 |
 | "fam" | navy #0B2D5B | white | cream #F6F2E4 |
 | "finast" | teal #12A391 | teal #18B39C | lime #C9E35A |
 
@@ -33,7 +33,8 @@ The app's own theme (Linen and dark, `docs/tokens.md`) does not change. The logo
 |---|---|
 | `famfinast-mark-color.svg` | the mark on white or light grounds |
 | `famfinast-mark-on-dark.svg` | the mark on navy or dark grounds |
-| `famfinast-mark-white.svg`, `famfinast-mark-navy.svg` | one colour: on the forest header and photos (white), print and fax (navy) |
+| `famfinast-mark-on-forest.svg` | the mark on the app's forest header (Linen): mint leaves, gold bars (the owner, 5 December 2026) |
+| `famfinast-mark-white.svg`, `famfinast-mark-navy.svg` | one colour: on photos and coloured bands (white), print and fax (navy) |
 | `famfinast-mark-outline.svg` | the line version: embossing, watermarks, large print |
 | `famfinast-wordmark-on-light.svg`, `-on-dark`, `-on-forest`, `-white`, `-navy` | the name alone |
 | `famfinast-lockup-on-light.svg`, `-on-dark`, `-on-forest`, `-white` | mark, divider and name together |
@@ -48,5 +49,5 @@ The app's own theme (Linen and dark, `docs/tokens.md`) does not change. The logo
 - **Minimum size:** the lockup no smaller than 120 px wide. Below that, use the mark alone.
   The mark alone works down to 16 px.
 - **Never:** recolour the leaves outside the table above, stretch the mark, add a tagline, set
-  the name in another typeface, or put the full-colour mark on the forest header (use the white
-  mark there).
+  the name in another typeface, or put the full-colour or the white mark on the forest header (use
+  `famfinast-mark-on-forest.svg` there).

@@ -1508,6 +1508,25 @@
     }
   }
 
+  /* The lockup's divider (docs/brand/README.md): 1.5px wide, about 24px of the header's height, and the pair's own gap on each side of it. */
+  .app-logo-divider {
+    align-self: center;
+    block-size: 1.5rem;
+    flex: none;
+    inline-size: 1.5px;
+  }
+
+  /* The divider's colours are the brand's own (docs/brand/README.md, the lockup files), not the theme's tokens; the logo sits on the theme. */
+  .logo-linen .app-logo-divider {
+    background: #F6F2E4;
+    opacity: 0.55;
+  }
+
+  .logo-night .app-logo-divider {
+    background: #E6EAF2;
+    opacity: 0.6;
+  }
+
   .app-logo-mark {
     block-size: 1.875rem;
     flex: none;
@@ -1521,7 +1540,7 @@
   }
 
   /*
-   * At large text the name gives way to the mark alone, before the header would have to wrap it. It is asked of the header's own width, in
+   * At large text the name, and the divider with it, give way to the mark alone, before the header would have to wrap it. It is asked of the header's own width, in
    * rem: the same room is 375px at the usual size and 187px when the text is doubled, and it is the doubled text that does not fit.
    */
   .app-bar {
@@ -1529,7 +1548,8 @@
   }
 
   @container (max-width: 19rem) {
-    .app-logo-word {
+    .app-logo-word,
+    .app-logo-divider {
       display: none;
     }
   }

@@ -19,6 +19,14 @@ test('the header’s logo is named famfinast, draws the mark and links to the Ov
   // One pair of images is shown, whichever theme it is, and every image is a drawing: the link is what is named.
   await expect(logo.locator('img:visible').first()).toBeVisible();
   for (const image of await logo.locator('img').all()) await expect(image).toHaveAttribute('alt', '');
+  // The divider between the mark and the name is a drawing too: hidden from the accessible name, 1.5px wide, about 24px tall, centred on the header's controls.
+  const divider = logo.locator('.app-logo-divider:visible');
+  await expect(divider).toHaveCount(1);
+  expect(await divider.evaluate((el) => el.parentElement?.getAttribute('aria-hidden'))).toBe('true');
+  const box = await divider.boundingBox();
+  expect(box?.width).toBeCloseTo(1.5, 1);
+  expect(box?.height).toBeGreaterThan(20);
+  expect(box?.height).toBeLessThan(28);
   await logo.click();
   await expect(page).toHaveURL(/#\/overview$/);
 });
@@ -33,6 +41,7 @@ test('the header’s logo keeps the header on one line at the usual size and giv
   await expect(word).toHaveCount(1);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await expect(word).toHaveCount(0);
+  await expect(logo.locator('.app-logo-divider:visible')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
