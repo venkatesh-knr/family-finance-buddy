@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StatementLine } from './common.ts';
 import type { MatchedRow, NewCredit, NewEntry, Proposal } from './match.ts';
-import { allowedDecisions, creditVisibility, defaultDecision, personalCredits, planImport, skipWords } from './plan.ts';
+import { allowedDecisions, creditVisibility, defaultDecision, personalCredits, planImport, skipWords, withoutRows } from './plan.ts';
 
 /**
  * What an import will write, from what the matcher proposed and what a person decided (docs/design/spending-capture.md section 4; docs/build-plan.md step 7). Every row can be
@@ -177,5 +177,31 @@ describe('saying why a line is skipped', () => {
     expect(skipWords('investment', false, true)).toBe('Looks like money back from an investment, which is not income. Add it if it is.');
     expect(skipWords('own-transfer', false, true)).toBe('Looks like money from your own account, which is not income. Add it if it is.');
     expect(skipWords('emi-conversion', false, true)).toBe('Looks like a bill or a purchase the card turned into EMIs, which is not a refund. Add it if it is.');
+  });
+});
+
+describe('a statement left out of the import (card-cycles.md section 12, question 14)', () => {
+  const rows = [row(CREATE), row(WITNESS), row(SUGGEST), row(CREATE)];
+
+  it('writes nothing for its rows, and does not wait for an answer to a suggestion among them', () => {
+    const plan = planImport(rows, new Map());
+    expect(plan.canCommit).toBe(false);
+    const left = withoutRows(plan, (index) => index >= 1 && index <= 2);
+    expect(left.writes.map((write) => write.index)).toEqual([0, 3]);
+    expect(left.undecided).toEqual([]);
+    expect(left.canCommit).toBe(true);
+    expect(left.counts).toMatchObject({ create: 2, witness: 0, undecided: 0 });
+  });
+
+  it('leaves the plan as it was when no row is left out', () => {
+    const plan = planImport(rows, new Map());
+    expect(withoutRows(plan, () => false)).toEqual(plan);
+  });
+
+  it('has nothing to write when every row is left out, which the screen says and does not commit', () => {
+    const left = withoutRows(planImport(rows, new Map()), () => true);
+    expect(left.writes).toEqual([]);
+    expect(left.canCommit).toBe(false);
+    expect(left.nothingToWrite).toBe(true);
   });
 });

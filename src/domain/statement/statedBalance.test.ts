@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedStatement, StatementLine } from './common.ts';
-import { balanceWrites, cardNotes, statedBalances as stated, type StatedBalance } from './statedBalance.ts';
+import { balanceWrites, cardNotes, changesClosedMonth, statedBalances as stated, type StatedBalance } from './statedBalance.ts';
 
 const TODAY = '2026-12-15';
 const statedBalances = (statement: ParsedStatement, today: string = TODAY) => stated(statement, today);
@@ -288,5 +288,62 @@ describe('what the preview says of a card statement (card-cycles.md section 5)',
     const { card: _card, ...without } = statement;
     expect(cardNotes(without, 'statement', [])).toEqual([]);
     expect(cardNotes({ ...statement, problems: ['wrong'] }, 'statement', [])).toEqual([]);
+  });
+});
+
+describe('a statement that would change a month already closed (card-cycles.md section 12, question 14)', () => {
+  const onTheLastDay: ParsedStatement = {
+    kind: 'axis_card_pdf',
+    accountType: 'card',
+    last4: '9012',
+    periodStart: '2026-10-01',
+    periodEnd: '2026-10-31',
+    card: { statementDate: '2026-10-31', paymentDueDate: '2026-11-18', previousBalanceMinor: 2_020_000n, totalDueMinor: 2_864_000n },
+    lines: [],
+    problems: [],
+  };
+  const typed = [{ asAt: '2026-10-31' as const, balanceMinor: 2_900_000n }];
+  const closed = (...months: string[]) => (month: string) => months.includes(month);
+
+  it('CY-I19 — names the month, both figures and how far apart they are, for a month-end card whose month was closed by a due typed for its last day', () => {
+    expect(changesClosedMonth(onTheLastDay, 'month_end', typed, closed('2026-10'))).toEqual({
+      month: '2026-10',
+      typedAsAt: '2026-10-31',
+      typedMinor: 2_900_000n,
+      asAt: '2026-10-31',
+      dueMinor: 2_864_000n,
+      differenceMinor: 36_000n,
+    });
+  });
+
+  it('says the same of a card on its statement date, whose typed due may be dated any day of the month', () => {
+    expect(changesClosedMonth(onTheLastDay, 'statement', [{ asAt: '2026-10-17', balanceMinor: 2_900_000n }], closed('2026-10'))).toMatchObject({ typedAsAt: '2026-10-17', differenceMinor: 36_000n });
+  });
+
+  it('says nothing when the month is not closed, since nothing has relied on it yet', () => {
+    expect(changesClosedMonth(onTheLastDay, 'month_end', typed, closed('2026-09'))).toBeNull();
+  });
+
+  it('says nothing when the figures agree: the month does not change', () => {
+    expect(changesClosedMonth(onTheLastDay, 'month_end', [{ asAt: '2026-10-31', balanceMinor: 2_864_000n }], closed('2026-10'))).toBeNull();
+  });
+
+  it('says nothing for a statement that is not dated on a month’s last day, which a month-end card’s close does not read', () => {
+    const midMonth: ParsedStatement = { ...onTheLastDay, card: { ...onTheLastDay.card!, statementDate: '2026-10-17' } };
+    expect(changesClosedMonth(midMonth, 'month_end', typed, closed('2026-10'))).toBeNull();
+  });
+
+  it('says nothing of a month-end card’s due typed for another day: the close reads the last day alone', () => {
+    expect(changesClosedMonth(onTheLastDay, 'month_end', [{ asAt: '2026-10-17', balanceMinor: 2_900_000n }], closed('2026-10'))).toBeNull();
+  });
+
+  it('says nothing of a due typed for another month, of a bank statement, or of a statement with a problem', () => {
+    expect(changesClosedMonth(onTheLastDay, 'statement', [{ asAt: '2026-09-30', balanceMinor: 2_900_000n }], closed('2026-10'))).toBeNull();
+    expect(changesClosedMonth({ ...onTheLastDay, accountType: 'bank' }, 'month_end', typed, closed('2026-10'))).toBeNull();
+    expect(changesClosedMonth({ ...onTheLastDay, problems: ['wrong'] }, 'month_end', typed, closed('2026-10'))).toBeNull();
+  });
+
+  it('is the difference whichever figure is larger', () => {
+    expect(changesClosedMonth(onTheLastDay, 'month_end', [{ asAt: '2026-10-31', balanceMinor: 2_800_000n }], closed('2026-10'))?.differenceMinor).toBe(64_000n);
   });
 });
