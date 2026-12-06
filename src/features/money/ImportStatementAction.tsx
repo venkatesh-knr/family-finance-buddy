@@ -6,10 +6,23 @@
  */
 
 import { useState } from 'react';
+import type { ClosedWithout } from './closeMonth.ts';
 import { ImportStatement } from './ImportStatement.tsx';
 import type { AccountsData } from './useAccounts.ts';
 
-export function ImportStatementAction({ data, privacy, onSaid, onImported }: { data: AccountsData | null; privacy: boolean; onSaid: (message: string) => void; onImported: () => void }) {
+export function ImportStatementAction({
+  data,
+  privacy,
+  closedWithout,
+  onSaid,
+  onImported,
+}: {
+  data: AccountsData | null;
+  privacy: boolean;
+  closedWithout: ClosedWithout;
+  onSaid: (message: string) => void;
+  onImported: () => void;
+}) {
   const [open, setOpen] = useState(false);
   if (data === null || !data.viewer.canRecord) return null;
   return (
@@ -27,6 +40,7 @@ export function ImportStatementAction({ data, privacy, onSaid, onImported }: { d
         <ImportStatement
           data={data}
           privacy={privacy}
+          closedWithout={closedWithout}
           onDone={(said) => {
             setOpen(false);
             onSaid(said);

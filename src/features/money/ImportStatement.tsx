@@ -29,7 +29,7 @@ import { readStatementPages } from '../../lib/statement-pdf.ts';
 import { verifyTotpCode } from '../../repo/auth.ts';
 import { commitImport, commitMoves, periodOf, readCategoryContext, readMatchingContext, type MatchingContext } from '../../repo/statementImport.ts';
 import { Field, PasswordField, Problem, RequiredKey } from '../../ui/primitives.tsx';
-import { isClosed, monthWord } from './closeMonth.ts';
+import { isClosed, monthWord, type ClosedWithout } from './closeMonth.ts';
 import { Select } from '../../ui/Select.tsx';
 import { Stepper } from '../../ui/Stepper.tsx';
 import { monthYear, firstStatementMonth, statementBeforeFirstMonth } from './cardCycleStart.ts';
@@ -79,7 +79,20 @@ interface Read {
 /** How many problems a refused statement lists before saying how many more there are. */
 const PROBLEMS_SHOWN = 8;
 
-export function ImportStatement({ data, privacy, onDone, onCancel }: { data: AccountsData; privacy: boolean; onDone: (said: string) => void; onCancel: () => void }) {
+export function ImportStatement({
+  data,
+  privacy,
+  closedWithout = [],
+  onDone,
+  onCancel,
+}: {
+  data: AccountsData;
+  privacy: boolean;
+  /** The cards the household closed a month without, which the Money screen counts a month closed by: a month is closed here as it is there. */
+  closedWithout?: ClosedWithout;
+  onDone: (said: string) => void;
+  onCancel: () => void;
+}) {
   const [files, setFiles] = useState<readonly File[]>([]);
   const [password, setPassword] = useState('');
   // The place in the chosen files of one that is protected and waits for its password.
@@ -192,7 +205,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
   const categories = new Map(flat.map((_entry, index) => [index, categoryOf(index)] as const));
   const fullPlan = reads.length === 0 ? null : planImport(rowsAll, decisions, categories, moves);
   // A statement left out writes nothing and is not waited on for an answer.
-  const plan = fullPlan === null || leftOut.size === 0 ? fullPlan : withoutRows(fullPlan, (index) => leftOut.has(flat[index]?.statement ?? -1));
+  const plan = fullPlan === null || leftOut.size === 0 ? fullPlan : withoutRows(fullPlan, (index) => leftOut.has(flat[index]?.statement ?? -1), rowsAll.length);
   // Money in that would be private can be written only under the member it belongs to: for someone else it is said here, and the import waits.
   const blockedMoneyIn = plan === null || memberId === data.viewer.memberId ? 0 : personalCredits(plan.writes, visibility);
   // The payment a card statement asks for, for the Calendar (docs/design/calendar.md section 9, question 5). It is recorded with the statement, and a statement with nothing else new is still
@@ -302,7 +315,8 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
       read.statement,
       cycleOf(read),
       known === undefined ? [] : read.context.cardDues.filter((due) => due.accountId === known.id && due.source === 'typed'),
-      (month) => isClosed({ month, accounts: data.accounts, balances: data.balances }),
+      (month) => isClosed({ month, accounts: data.accounts, balances: data.balances, closedWithout }),
+      known === undefined ? [] : read.context.cardDues.filter((due) => due.accountId === known.id && due.source === 'statement'),
     );
   };
   /** Whether this statement's card can be switched here: it is a card, it closes at month end now, and the statement is not dated on a month end (which closes that month already). */
@@ -660,11 +674,13 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                   const onItsDate = cycleOf(read) === 'statement';
                   const due = dueWrites(read) ? dueOf(read) : null;
                   const closedChange = closedChangeOf(read);
+                  // A statement that is left out writes nothing, so nothing of what it would have written is said: only the choice, and that it is left out.
+                  const kept = !leftOut.has(at);
                   if (balances.length === 0 && notes.length === 0 && emiOffer(read, at) === null && due === null && closedChange === null) return null;
                   const amount = (minor: bigint): string => (read.statement.accountType === 'card' && minor < 0n ? `${show(-minor)} in credit` : show(minor));
                   return (
                     <div key={at} data-testid="statement-balances">
-                      {balances.length > 0 && (
+                      {kept && balances.length > 0 && (
                         <>
                           <h3 className="label">
                             {read.statement.accountType === 'card'
@@ -691,7 +707,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           </p>
                         </>
                       )}
-                      {notes.map((note) => (
+                      {kept && notes.map((note) => (
                         <p key={note.kind + note.asAt} className="note mt-1" data-testid="statement-card-note">
                           {cardNoteWords(note, { amount, date: formatShortDate, month: (day) => monthWord(day.slice(0, 7)) })}
                         </p>
@@ -699,7 +715,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                       {closedChange !== null && (
                         <div className="mt-1.5" data-testid="statement-closed-change">
                           <p className="note">{closedMonthWords(closedChange, { amount, date: formatShortDate, month: (day) => monthWord(day.slice(0, 7)) })}</p>
-                          <div className="segmented mt-1 self-start" role="group" aria-label={`This statement, for ${monthWord(closedChange.month)}`}>
+                          <div className="segmented mt-1" style={{ flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label={`This statement, for ${monthWord(closedChange.month)}`}>
                             <button
                               type="button"
                               aria-pressed={!leftOut.has(at)}
@@ -730,14 +746,14 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           )}
                         </div>
                       )}
-                      {due !== null && (
+                      {kept && due !== null && (
                         <p className="note mt-1" data-testid="statement-payment-due">
                           {paymentDueWords(due, dueState(read), seesCalendar ? 'calendar' : 'household', { amount, date: formatShortDate })}
                         </p>
                       )}
                       {(() => {
                         const offer = emiOffer(read, at);
-                        if (offer === null) return null;
+                        if (offer === null || !kept) return null;
                         const words = emiDebtWords(offer, show);
                         return words.label === null ? (
                           <>
@@ -770,7 +786,7 @@ export function ImportStatement({ data, privacy, onDone, onCancel }: { data: Acc
                           </>
                         );
                       })()}
-                      {canSwitch(read) && read.statement.last4 !== null && (
+                      {kept && canSwitch(read) && read.statement.last4 !== null && (
                         <>
                           <button
                             type="button"

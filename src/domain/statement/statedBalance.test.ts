@@ -343,6 +343,14 @@ describe('a statement that would change a month already closed (card-cycles.md s
     expect(changesClosedMonth({ ...onTheLastDay, problems: ['wrong'] }, 'month_end', typed, closed('2026-10'))).toBeNull();
   });
 
+  it('CY-I19 — says nothing when a statement is already recorded for that day, or for the month on a statement-date card: the close reads it, whatever was typed, so importing it again changes nothing', () => {
+    const recorded = [{ asAt: '2026-10-31' as const, balanceMinor: 2_864_000n }];
+    expect(changesClosedMonth(onTheLastDay, 'month_end', typed, closed('2026-10'), recorded)).toBeNull();
+    expect(changesClosedMonth(onTheLastDay, 'statement', [{ asAt: '2026-10-17', balanceMinor: 2_900_000n }], closed('2026-10'), [{ asAt: '2026-10-17', balanceMinor: 2_864_000n }])).toBeNull();
+    // A statement recorded for another month does not stop it.
+    expect(changesClosedMonth(onTheLastDay, 'month_end', typed, closed('2026-10'), [{ asAt: '2026-09-30', balanceMinor: 1n }])).not.toBeNull();
+  });
+
   it('is the difference whichever figure is larger', () => {
     expect(changesClosedMonth(onTheLastDay, 'month_end', [{ asAt: '2026-10-31', balanceMinor: 2_800_000n }], closed('2026-10'))?.differenceMinor).toBe(64_000n);
   });

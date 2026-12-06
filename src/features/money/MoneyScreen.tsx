@@ -308,6 +308,7 @@ export function MoneyScreen({
                   <ImportStatementAction
                     data={ledger.data}
                     privacy={privacy}
+                    closedWithout={ledger.closesWithout}
                     onSaid={setSaid}
                     onImported={() => {
                       setImported((n) => n + 1);

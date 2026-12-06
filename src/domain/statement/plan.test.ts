@@ -186,20 +186,28 @@ describe('a statement left out of the import (card-cycles.md section 12, questio
   it('writes nothing for its rows, and does not wait for an answer to a suggestion among them', () => {
     const plan = planImport(rows, new Map());
     expect(plan.canCommit).toBe(false);
-    const left = withoutRows(plan, (index) => index >= 1 && index <= 2);
+    const left = withoutRows(plan, (index) => index >= 1 && index <= 2, rows.length);
     expect(left.writes.map((write) => write.index)).toEqual([0, 3]);
     expect(left.undecided).toEqual([]);
     expect(left.canCommit).toBe(true);
     expect(left.counts).toMatchObject({ create: 2, witness: 0, undecided: 0 });
   });
 
+  it('counts as left alone only the rows that are not left out', () => {
+    const some = [row(CREATE), row(SURE), row(SEEN), row(CREATE)];
+    const plan = planImport(some, new Map());
+    expect(plan.counts.skip).toBe(2);
+    expect(withoutRows(plan, (index) => index === 1, some.length).counts.skip).toBe(1);
+    expect(withoutRows(plan, () => true, some.length).counts.skip).toBe(0);
+  });
+
   it('leaves the plan as it was when no row is left out', () => {
     const plan = planImport(rows, new Map());
-    expect(withoutRows(plan, () => false)).toEqual(plan);
+    expect(withoutRows(plan, () => false, rows.length)).toEqual(plan);
   });
 
   it('has nothing to write when every row is left out, which the screen says and does not commit', () => {
-    const left = withoutRows(planImport(rows, new Map()), () => true);
+    const left = withoutRows(planImport(rows, new Map()), () => true, rows.length);
     expect(left.writes).toEqual([]);
     expect(left.canCommit).toBe(false);
     expect(left.nothingToWrite).toBe(true);

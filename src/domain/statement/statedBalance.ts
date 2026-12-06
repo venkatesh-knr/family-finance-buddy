@@ -170,6 +170,8 @@ export function changesClosedMonth(
   cycleEnds: CycleEnds,
   typedDues: readonly { readonly asAt: IsoDate; readonly balanceMinor: bigint }[],
   isClosedMonth: (month: string) => boolean,
+  /** The dues already recorded from a statement: the close reads one before a typed due, so where one is there the typed figure is not what the month stands on and nothing changes. */
+  statedDues: readonly { readonly asAt: IsoDate; readonly balanceMinor: bigint }[] = [],
 ): ClosedMonthChange | null {
   const card = statement.card;
   if (statement.accountType !== 'card' || statement.problems.length > 0 || card === undefined) return null;
@@ -177,6 +179,7 @@ export function changesClosedMonth(
   if (asAt === null || asAt !== lastDayOfMonth(asAt)) return null;
   const month = asAt.slice(0, 7);
   if (!isClosedMonth(month)) return null;
+  if (statedDues.some((each) => (cycleEnds === 'month_end' ? each.asAt === asAt : each.asAt.slice(0, 7) === month))) return null;
   const typed = typedDues.find((each) => (cycleEnds === 'month_end' ? each.asAt === asAt : each.asAt.slice(0, 7) === month) && each.balanceMinor !== card.totalDueMinor);
   if (typed === undefined) return null;
   const difference = typed.balanceMinor - card.totalDueMinor;
