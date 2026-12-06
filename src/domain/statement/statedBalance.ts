@@ -150,6 +150,42 @@ export function cardNotes(
   return notes;
 }
 
+/**
+ * A statement that would change a month that has already been closed (card-cycles.md section 12, question 14, answered 5 December 2026: warn, and the person decides whether the
+ * statement is imported or left out). It is a statement dated on a month's last day, for a month that is closed, beside a due typed for that month whose figure is not the statement's: the
+ * close prefers the statement, so the month's figure would move. A card that closes at month end reads the last day alone, so only a due typed for that day is changed; a card on its statement
+ * date reads the cycle, so a due typed on any day of the month is. Nothing is said when the figures agree, or when the month has not been closed, since nothing has relied on it.
+ */
+export interface ClosedMonthChange {
+  readonly month: string;
+  readonly typedAsAt: IsoDate;
+  readonly typedMinor: bigint;
+  readonly asAt: IsoDate;
+  readonly dueMinor: bigint;
+  readonly differenceMinor: bigint;
+}
+
+export function changesClosedMonth(
+  statement: ParsedStatement,
+  cycleEnds: CycleEnds,
+  typedDues: readonly { readonly asAt: IsoDate; readonly balanceMinor: bigint }[],
+  isClosedMonth: (month: string) => boolean,
+  /** The dues already recorded from a statement: the close reads one before a typed due, so where one is there the typed figure is not what the month stands on and nothing changes. */
+  statedDues: readonly { readonly asAt: IsoDate; readonly balanceMinor: bigint }[] = [],
+): ClosedMonthChange | null {
+  const card = statement.card;
+  if (statement.accountType !== 'card' || statement.problems.length > 0 || card === undefined) return null;
+  const asAt = card.statementDate ?? statement.periodEnd;
+  if (asAt === null || asAt !== lastDayOfMonth(asAt)) return null;
+  const month = asAt.slice(0, 7);
+  if (!isClosedMonth(month)) return null;
+  if (statedDues.some((each) => (cycleEnds === 'month_end' ? each.asAt === asAt : each.asAt.slice(0, 7) === month))) return null;
+  const typed = typedDues.find((each) => (cycleEnds === 'month_end' ? each.asAt === asAt : each.asAt.slice(0, 7) === month) && each.balanceMinor !== card.totalDueMinor);
+  if (typed === undefined) return null;
+  const difference = typed.balanceMinor - card.totalDueMinor;
+  return { month, typedAsAt: typed.asAt, typedMinor: typed.balanceMinor, asAt, dueMinor: card.totalDueMinor, differenceMinor: difference < 0n ? -difference : difference };
+}
+
 function statedOnAnyDay(statement: ParsedStatement, options: StatedOptions = {}): readonly StatedBalance[] {
   if (statement.problems.length > 0) return [];
 

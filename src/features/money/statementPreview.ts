@@ -11,7 +11,7 @@ import { formatShortDate, type IsoDate } from '../../lib/dates.ts';
 import type { StatementLine } from '../../domain/statement/common.ts';
 import type { ExistingEntry, MatchedRow } from '../../domain/statement/match.ts';
 import type { MovePair } from '../../domain/statement/moves.ts';
-import type { CardNote } from '../../domain/statement/statedBalance.ts';
+import type { CardNote, ClosedMonthChange } from '../../domain/statement/statedBalance.ts';
 import { resolveRows, skipWords, type Decision } from '../../domain/statement/plan.ts';
 
 /** `guess`: left out because it looks like something that is not spending, which is a guess and may be wrong, so it is shown apart from what is left out for certain. */
@@ -100,6 +100,15 @@ export function cardNoteWords(note: CardNote, format: { readonly amount: (minor:
         note.differenceMinor > 0n ? ` They differ by ${format.amount(note.differenceMinor)}.` : ''
       }`;
   }
+}
+
+/**
+ * What the preview says of a statement that would change a month already closed (card-cycles.md section 12, question 14: warn, and the person decides). The money, the day and the month are
+ * formatted by the caller. It names what was typed, what the statement says and how far the close would move, and asks, since the answer is the person's.
+ */
+export function closedMonthWords(change: ClosedMonthChange, format: { readonly amount: (minor: bigint) => string; readonly date: (day: IsoDate) => string; readonly month: (day: IsoDate) => string }): string {
+  const month = format.month(`${change.month}-01` as IsoDate);
+  return `${month} is already closed with the ${format.amount(change.typedMinor)} you typed due on ${format.date(change.typedAsAt)} for this card. This statement says ${format.amount(change.dueMinor)} on ${format.date(change.asAt)}, so importing it changes ${month}’s close by ${format.amount(change.differenceMinor)}. Import it, or leave it out?`;
 }
 
 /**

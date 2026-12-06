@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StatementLine } from '../../domain/statement/common.ts';
 import type { ExistingEntry, MatchedRow, NewCredit, NewEntry, Proposal } from '../../domain/statement/match.ts';
 import { findMoves } from '../../domain/statement/moves.ts';
-import { cardNoteWords, decisionLabel, emiDebtWords, lineTitle, paymentDueWords, previewRows, statementDateChoice } from './statementPreview.ts';
+import { cardNoteWords, closedMonthWords, decisionLabel, emiDebtWords, lineTitle, paymentDueWords, previewRows, statementDateChoice } from './statementPreview.ts';
 
 /**
  * What the import's preview says of each line (docs/design/spending-capture.md section 4): what the statement printed in words a person can read, what the import will do, and what the
@@ -238,5 +238,16 @@ describe('what the preview says of the payment a card statement asks for', () =>
   it('tells someone with no Calendar of their own that it is kept for the household’s', () => {
     expect(paymentDueWords(due, 'new', 'household', format)).toBe(`${head} It is kept for the household’s Calendar.`);
     expect(paymentDueWords(due, 'there', 'household', format)).toBe(`${head} Already kept for the household’s Calendar.`);
+  });
+});
+
+describe('card-cycles.md section 12, question 14 — a statement that would change a closed month', () => {
+  const format = { amount: (minor: bigint) => `₹${String(minor / 100n)}`, date: (day: string) => day, month: (day: string) => (day.slice(5, 7) === '10' ? 'October' : 'November') };
+  const change = { month: '2026-10', typedAsAt: '2026-10-31', typedMinor: 2_900_000n, asAt: '2026-10-31', dueMinor: 2_864_000n, differenceMinor: 36_000n } as const;
+
+  it('says the month is closed, with both figures and both days, and by how much importing it would change the close', () => {
+    expect(closedMonthWords(change, format)).toBe(
+      'October is already closed with the ₹29000 you typed due on 2026-10-31 for this card. This statement says ₹28640 on 2026-10-31, so importing it changes October’s close by ₹360. Import it, or leave it out?',
+    );
   });
 });
