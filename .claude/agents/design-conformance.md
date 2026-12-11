@@ -134,6 +134,7 @@ document is in neither this list nor the text above.
 - `build-plan.html` — a rendered presentation of `docs/build-plan.md`, on the same terms.
 - `data-residency.md` — a reference recording where household data lives and the alternatives set aside. It states no requirement and carries no invariant IDs.
 - `trust-and-security.md` — a backlog of confidence-raising enhancements within the current design. Nothing in it is scheduled; an item becomes a specification when it is planned into `docs/build-plan.md`.
+- `recovery.md` — a design for account recovery proposed on 11 December 2026 and **not yet approved by the owner**; nothing in it is built, and until it is approved it is a proposal and not a requirement. When it is approved it moves into the order of authority and its invariants (RC-I1 to RC-I10) are read as rules.
 - `icon-concepts.html` — concepts for the app's own icon, not for the asset-class tiles (`icons.md` says so). A palette reference that `scripts/check-design-tokens.mjs` compares, and not a specification of any screen.
 <!-- authority-exclusions:end -->
 

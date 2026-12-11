@@ -87,3 +87,16 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 - AT-I6 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
 - AT-I7 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
 - AT-I8 — not built: proposed, calendar.md slice 6c; awaiting the owner's answers in advance-tax.md §9 — 2026-12-06
+
+## recovery.md
+
+- RC-I1 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I2 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I3 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I4 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I5 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I6 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I7 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I8 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I9 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
+- RC-I10 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
