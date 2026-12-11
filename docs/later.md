@@ -90,6 +90,6 @@ with its assumptions above its answer.
 
 Decided by the owner on 23 November 2026: the tax-year P&L and the US-stock tax workbook (`tax_us-stocks`, with its Schedule FA and Form 67 sheets) are **not imported as data**, since they are the broker's own working-out and the app works out its own from lots and disposals; the reader recognises them and refuses with a sentence. Later they may be kept as a **cross-check** on the Tax screen and on Schedule FA: the broker's figure beside the app's, and never replacing it.
 
-## A fresh authenticator code before an import
+## Done
 
-Raised with the broker import boards (28 November 2026) and deferred by the owner. Today an import, of a bank, card, eCAS or broker file, relies on the second factor the session already has; an export of the full dataset asks for a fresh code (`docs/decisions.md`, the export's step 4). If imports are to ask too, the code field goes on the import's last step, under the summary and above *Import*, as the export draws it, and `trust-and-security.md` says which actions ask.
+- **A fresh authenticator code before an import** (raised 28 November 2026, built 11 December 2026 for v0.4.0). The statement import already asked for one; the broker import now does too, on its last step under the summary and above *Import*, checked before anything is written (`src/features/holdings/BrokerImport.tsx`, `brokerImportModel.ts`). The eCAS import does not ask yet (nothing in it calls `verifyTotpCode`); that is left as it is until the maintainer raises it.

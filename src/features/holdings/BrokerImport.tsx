@@ -4,7 +4,8 @@
  *
  * A page of its own, reached from Import on Holdings, in three steps and a result: choose the files, check what each would write, then a summary with Import. Several files at once, each read on
  * this device (nothing is uploaded, and the files are not kept); one that cannot be read and a tax summary are left out and the rest go ahead. *Whose holdings are these?* applies to every file in the
- * one import. Nothing is written until Import, and no authenticator code is asked for (docs/later.md): the import relies on the second factor the session already has.
+ * one import. Nothing is written until Import, and Import asks for a fresh authenticator code first, checked before anything is written, as the statement import does (docs/later.md, "A fresh
+ * authenticator code before an import").
  *
  * The preview shows no gain figure, the broker's or the app's. The broker's average price appears only in words, with *Not counted as cost*; cost and return come from purchases alone.
  */
@@ -27,11 +28,12 @@ import {
 } from '../../domain/broker/preview.ts';
 import type { PlanNote, Refusal } from '../../domain/broker/plan.ts';
 import { readBrokerWorkbook } from '../../domain/broker/read.ts';
+import { verifyTotpCode } from '../../repo/auth.ts';
 import { importBrokerFile, readExistingPositions, type BrokerImportOutcome } from '../../repo/brokerImport.ts';
 import type { HoldingListing } from '../../repo/types.ts';
 import { Select } from '../../ui/Select.tsx';
-import { Button, Pill, Problem } from '../../ui/primitives.tsx';
-import { buildPreview, leftOutSentence, specsFor, type BrokerPreview, type ChosenFile, type StockCard } from './brokerImportModel.ts';
+import { Button, Field, Pill, Problem, RequiredKey } from '../../ui/primitives.tsx';
+import { buildPreview, canImport, CODE_PROBLEM, isSixDigitCode, leftOutSentence, specsFor, type BrokerPreview, type ChosenFile, type StockCard } from './brokerImportModel.ts';
 
 type Step = 'choose' | 'preview' | 'confirm' | 'done';
 
@@ -193,6 +195,7 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<BrokerImportOutcome | null>(null);
+  const [code, setCode] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -249,9 +252,15 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
 
   async function doImport(): Promise<void> {
     if (listing === null || preview === null) return;
+    if (!isSixDigitCode(code)) {
+      setProblem(CODE_PROBLEM);
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
+      // The code is checked first and nothing is written if it is refused: an import writes to the household's record, so the session's earlier second factor is not enough.
+      await verifyTotpCode(code);
       // No label: a broker's file name carries the client's ID, and a batch is only ever described by what it wrote.
       const written = await importBrokerFile({ householdId: listing.household.id, memberId, label: null, positions: preview.write.positions, stated: preview.write.stated });
       setOutcome(written);
@@ -502,12 +511,31 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
             <p className="note mt-1">For {forWhom}.</p>
           </section>
 
+          {/* Under the summary and above Import, as the export and the statement import draw it. Nothing to write means nothing to confirm, so no code is asked for. */}
+          {preview.hasWork && (
+            <>
+              <RequiredKey />
+              <Field
+                label="Code from your authenticator app"
+                needed
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                }}
+              />
+              <p className="note">An import writes to the household’s record, so it asks for a fresh code first.</p>
+            </>
+          )}
+
           {problem !== null && <Problem>{problem}</Problem>}
 
           <div className="broker-foot">
             <Button
               type="button"
-              disabled={busy || !preview.hasWork}
+              disabled={!canImport({ hasWork: preview.hasWork, busy, code })}
               onClick={() => {
                 void doImport();
               }}
