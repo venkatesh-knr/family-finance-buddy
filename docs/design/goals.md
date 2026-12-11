@@ -23,10 +23,10 @@ data there is to move — 23 files read the earmark today.
 
 ## The tab
 
-**FIRE becomes Goals** — same slot in the bar, renamed, flag glyph. "FIRE" is
+**FIRE becomes Plan, with Goals inside it** (amended 11 December 2026, `docs/roadmap.md` 6.1; it was "FIRE becomes Goals"). The bar becomes Overview · Money · Wealth · Plan · More, and Plan takes the flag glyph. "FIRE" is
 jargon most members of a family will not recognise; "Goals" needs no
-explanation. Financial independence becomes the first goal on it, and the current
-FIRE screen becomes that goal's detail view. `/fire` redirects to `/goals`.
+explanation. Financial independence becomes the first goal inside Plan, and the current
+FIRE screen becomes that goal's detail view. `/fire` redirects to `/plan/independence`. Plan also holds Goals, What if (v0.7) and Protection (Insurance, which moves under Plan). **Loans move to Wealth › Debt**: the loans and their payments that sit with FIRE's planning today belong with what the household owes, not with what it plans.
 
 The tab: independence as the one lifted surface (target, date, how far along),
 then the other goals as rows, then one **Add a goal**. Each row: a tile, the name,
