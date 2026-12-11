@@ -76,6 +76,23 @@ is the point: the failure is a prompt to decide when it gets built, not busywork
 | amount | component | built | `src/ui/primitives.tsx` — `Amount`, a figure with its magnitude suffix (`L`, `Cr`, `K`) as a span at the figure's own size, weight and colour welded on (the owner's call, 8 November 2026), from `formatMoneyParts` in `src/lib/money.ts`. Used on the compact figures in the page; text that cannot hold a span (aria-labels, titles, SVG) keeps the plain string. No prototype equivalent |
 | sample-bar | component | built | `SampleBar` in `src/ui/primitives.tsx` and `.samplebar` in `base.css`: the prototype's banner marking illustrative figures. Shown at the head of Reports for a demo household, where a demo export can be made; the file says the same in its name and on its first sheet |
 
+## Proposed screens
+
+Screens drawn on boards proposed on 11 December 2026 (`docs/roadmap.md`) that the prototype does not define yet. They are listed apart from the Screens table above because `check-design-sync` ties every row there to a screen in `docs/design/prototype.html`; a screen here moves into that table, with the status the code has earned, when its slice is built and the prototype gains it. **Planned** means drawn and scheduled, not started: nothing is built from a board until its release is begun, and every difference between a build and its board is then a `proposed` Departure.
+
+| Screen | State | Artboard | Release | Slice and what the board draws |
+|---|---|---|---|---|
+| Navigation: the new bar | planned | NavProposed | v0.6 | 6.1. Overview · Money · Wealth · Plan · More; Wealth (Holdings, Property, Debt), Plan (independence, Goals, What if, Protection), the "some places moved" notice. |
+| Holdings: Simple and Detailed | planned | SimpleDetailed | v0.5 | 5.1. The Simple or Detailed control at the top of the Holdings list and Settings › Display; `detail-level.md`. |
+| Overview: To fix list | planned | OverviewDailyUse (phone 3) | v0.4 | 4.8. One list of what needs doing, each with its consequence, one action and a one-week snooze; Needs attention shows the first two and a count. |
+| Overview: owned and owed, the year, this month | planned | OverviewDailyUse (phone 1) | v0.5 | 5.4. Net worth as owned, owed and the month's change; the 12-month chart; "This month" tiles; two quick actions. |
+| Overview: reminders | planned | OverviewDailyUse (phone 2) | v0.5 | 5.5. The bell with a count of overdue and due today. |
+| Money: Budget with pace | planned | BudgetCashFlow (phone 1) | v0.5 | 5.2. Budget against actual with pace; Money gains Month · Budget · Accounts. |
+| Money: where the money went | planned | BudgetCashFlow (phone 2) | v0.5 | 5.3. Spent, invested, paid to loans and kept, month and year. |
+| Calendar: the next seven days | planned | CalendarSummaryReminders (phone 1) | v0.5 | 5.6. To pay, expected, overdue and net expected, rupees only. |
+| Calendar: reminder settings | planned | CalendarSummaryReminders (phone 2) | v0.5 | 5.5. Lead time and kinds; in-app only. |
+| Money: search and filters | planned | MoneySearch | v0.5 | 5.8. Readable entries only; the count and total of what is shown; duplicate an entry. |
+
 ## Departures
 
 Places the app does not follow the prototype or the canvas, and the reason it gave.
