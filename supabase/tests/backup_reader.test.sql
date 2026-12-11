@@ -78,6 +78,8 @@ set local session_replication_role = origin;
 create temporary table _seen (n int) on commit drop;
 grant insert, select on _seen to backup_reader;
 
+-- The test's own role may only become a role it belongs to; this is undone with the transaction.
+grant backup_reader to current_user;
 set local role backup_reader;
 insert into _seen select count(*)::int from public.household where id = 'cccccccc-9999-4999-8999-000000000001';
 reset role;
