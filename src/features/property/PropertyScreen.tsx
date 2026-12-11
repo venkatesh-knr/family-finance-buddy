@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { exactMoney, formatMoney } from '../../lib/money.ts';
-import { Amount, Button, Problem } from '../../ui/primitives.tsx';
+import { Amount, Button, Loading, Problem } from '../../ui/primitives.tsx';
 import { PropertyCard } from './PropertyCard.tsx';
 import { PropertyForm } from './PropertyForms.tsx';
 import { propertyFacts, type CurrencyTotals } from './propertyFacts.ts';
@@ -25,7 +25,7 @@ export function PropertyScreen({ privacy, householdId }: { privacy: boolean; hou
 
   const facts = useMemo(() => (listing === null ? null : propertyFacts(listing, today)), [listing, today]);
 
-  if (loading && listing === null) return <p className="note px-4.5 py-4.5">Loading…</p>;
+  if (loading && listing === null) return <Loading className="px-4.5 py-4.5" />;
   if (noHousehold) return null;
   if (problem !== null || listing === null || facts === null) {
     return <Problem>{problem ?? 'Could not read the property.'}</Problem>;

@@ -32,7 +32,7 @@ import { verifyTotpCode } from '../../repo/auth.ts';
 import { importBrokerFile, readExistingPositions, type BrokerImportOutcome } from '../../repo/brokerImport.ts';
 import type { HoldingListing } from '../../repo/types.ts';
 import { Select } from '../../ui/Select.tsx';
-import { Button, Field, Pill, Problem, RequiredKey } from '../../ui/primitives.tsx';
+import { Button, Field, Loading, Pill, Problem, RequiredKey } from '../../ui/primitives.tsx';
 import { buildPreview, canImport, CODE_PROBLEM, isSixDigitCode, leftOutSentence, specsFor, type BrokerPreview, type ChosenFile, type StockCard } from './brokerImportModel.ts';
 
 type Step = 'choose' | 'preview' | 'confirm' | 'done';
@@ -213,7 +213,7 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
     heading.current?.focus();
   }, [step]);
 
-  if (listing === null || viewer === null) return <p className="note">Loading…</p>;
+  if (listing === null || viewer === null) return <Loading />;
   if (!viewer.canRecord) return <p className="note">Only a member who can record can import a broker’s file.</p>;
 
   async function choose(list: FileList | null): Promise<void> {

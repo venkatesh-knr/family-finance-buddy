@@ -29,7 +29,7 @@ import {
   type Member,
   type MemberColour,
 } from '../../repo/types.ts';
-import { Button, Card, Field, Pill, Problem } from '../../ui/primitives.tsx';
+import { Button, Card, Field, Loading, Pill, Problem } from '../../ui/primitives.tsx';
 
 export function HouseholdScreen({ householdId }: { householdId: string | null }) {
   const [listing, setListing] = useState<ExpenseListing | null>(null);
@@ -75,7 +75,7 @@ export function HouseholdScreen({ householdId }: { householdId: string | null })
     void load();
   }, [load]);
 
-  if (loading) return <p className="note py-4.5">Loading…</p>;
+  if (loading) return <Loading className="py-4.5" />;
   if (problem !== null && listing === null) return <Problem>{problem}</Problem>;
   if (listing === null) return null;
 

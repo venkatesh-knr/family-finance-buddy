@@ -29,6 +29,7 @@ import {
   Card,
   Caveat,
   Field,
+  Loading,
   Notice,
   Pill,
   Problem,
@@ -110,7 +111,7 @@ export function FireScreen({
     };
   }, [householdId]);
 
-  if (plan.loading) return <p className="note py-4.5">Loading…</p>;
+  if (plan.loading) return <Loading className="py-4.5" />;
   if (plan.noHousehold) return <JoinHousehold onJoined={plan.reload} />;
   if (plan.problem !== null && plan.listing === null) return <Problem>{plan.problem}</Problem>;
   if (plan.listing === null) return null;

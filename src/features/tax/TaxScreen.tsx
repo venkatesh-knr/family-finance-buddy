@@ -30,7 +30,7 @@ import { computeIncomeTax, ratesApplied } from '../../domain/income-tax.ts';
 import { taxYearBounds, taxYearOf, taxYearsToOffer } from '../../domain/budget.ts';
 import { freshness, type Regime } from '../../domain/tax-rules.ts';
 import { daysBetween, formatIsoDate } from '../../lib/dates.ts';
-import { Notice, Problem } from '../../ui/primitives.tsx';
+import { Loading, Notice, Problem } from '../../ui/primitives.tsx';
 import { MutedNote } from '../../ui/MutedNote.tsx';
 import { useHoldings } from '../holdings/useHoldings.ts';
 import { GainsCard } from './GainsCard.tsx';
@@ -134,7 +134,7 @@ export function TaxScreen({
     [rows, memberId, fy, taxRules, disposalKindOf],
   );
 
-  if (loading || typed.state.status === 'loading') return <p className="note px-4.5 py-4.5">Loading…</p>;
+  if (loading || typed.state.status === 'loading') return <Loading className="px-4.5 py-4.5" />;
 
   if (problem !== null && listing === null) {
     return (
