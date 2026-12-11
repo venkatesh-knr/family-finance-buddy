@@ -26,7 +26,7 @@ import {
   type RecurringRulePatch,
   type NewRecurringRule,
 } from '../../repo/types.ts';
-import { Button, Field, Pill, Problem } from '../../ui/primitives.tsx';
+import { Button, Field, Loading, Pill, Problem } from '../../ui/primitives.tsx';
 import { useRules } from './useRules.ts';
 
 export const CADENCE_LABELS: Record<RecurringCadence, string> = {
@@ -153,7 +153,7 @@ export function RecurringRules({
         />
       )}
 
-      {rules === null && !failed && <p className="note">Loading…</p>}
+      {rules === null && !failed && <Loading />}
 
       {rules !== null && (
       <div className="setgrp">

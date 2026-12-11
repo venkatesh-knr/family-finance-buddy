@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { listRates, type FxRate } from '../../repo/rates.ts';
 import type { Expense as ExpenseRow, Member } from '../../repo/types.ts';
-import { Card, Problem } from '../../ui/primitives.tsx';
+import { Card, Loading, Problem } from '../../ui/primitives.tsx';
 import { JoinHousehold } from '../household/JoinHousehold.tsx';
 import type { LastMonthView } from '../money/lastMonth.ts';
 import { ContributorMonth } from '../money/ContributorMonth.tsx';
@@ -91,7 +91,7 @@ export function ExpensesScreen({
   }, [recurringMade]);
 
   if (loading) {
-    return <p className="note px-4.5 py-4.5">Loading…</p>;
+    return <Loading className="px-4.5 py-4.5" />;
   }
 
   if (noHousehold) {

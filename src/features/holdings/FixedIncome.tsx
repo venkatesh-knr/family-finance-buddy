@@ -36,7 +36,7 @@ import type {
   HoldingListing,
   RatingChange,
 } from '../../repo/types.ts';
-import { Button, Card, Caveat, EditButton, Pill, Problem, Stat } from '../../ui/primitives.tsx';
+import { Button, Card, Caveat, EditButton, Loading, Pill, Problem, Stat } from '../../ui/primitives.tsx';
 import { COMPOUNDING_LABEL, FREQUENCY_LABEL, REPAY_LABEL, RenewalForm, TermsForm } from './FixedIncomeForms.tsx';
 import { currentTerm } from './rowFact.ts';
 
@@ -226,7 +226,7 @@ export function FixedIncome({
       ) : (
         layout(parts)
       );
-    if (loading) return place({ term: <p className="note">Loading…</p>, buttons: null, forms: null });
+    if (loading) return place({ term: <Loading />, buttons: null, forms: null });
     const mine = rows.find((r) => r.holdingId === only);
     if (mine !== undefined) {
       return (
@@ -291,7 +291,7 @@ export function FixedIncome({
   if (loading) {
     return (
       <Card title="Deposits and bonds">
-        <p className="note">Loading…</p>
+        <Loading />
       </Card>
     );
   }

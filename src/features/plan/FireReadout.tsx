@@ -13,7 +13,7 @@ import { useMeasure } from '../overview/AssetsOverTime.tsx';
 import { useOverviewData } from '../overview/useOverviewData.ts';
 import { useDevicePreference } from '../../app/preferences.ts';
 import { EARMARK_LABELS } from '../../domain/earmark.ts';
-import { Absent, Amount, Button, Card, Caveat, Problem } from '../../ui/primitives.tsx';
+import { Absent, Amount, Button, Card, Caveat, Loading, Problem } from '../../ui/primitives.tsx';
 import { DraftNumber } from './DraftNumber.tsx';
 import type { usePlan } from './usePlan.ts';
 
@@ -141,7 +141,7 @@ export function FireReadout({
 
   // Net worth is read separately from the plan. Until it has been, a corpus of nothing would be drawn
   // as if the household had nothing, and a missing rate as if there were none to be had.
-  if (data.loading) return <p className="note py-4.5">Loading…</p>;
+  if (data.loading) return <Loading className="py-4.5" />;
   if (data.noHousehold) return null;
   if (data.problem !== null) {
     // The Overview says this too: a read that failed is not a household with nothing in it.

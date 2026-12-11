@@ -16,7 +16,7 @@ import { formatMoney } from '../../lib/money.ts';
 import { accountHasHistory } from '../../repo/accounts.ts';
 import { todayInIst } from '../../repo/expenses.ts';
 import type { Account } from '../../repo/types.ts';
-import { Chevron, Disclosure } from '../../ui/primitives.tsx';
+import { Chevron, Disclosure, Loading } from '../../ui/primitives.tsx';
 import { AddAccount } from './AddAccount.tsx';
 import { CloseMonth } from './CloseMonth.tsx';
 import { lateStatementDay } from './cardCycleView.ts';
@@ -69,7 +69,7 @@ export function AccountsTab({ householdId, privacy }: { householdId: string | nu
       </p>
     );
   }
-  if (loading || data === null) return <p className="note">Loading…</p>;
+  if (loading || data === null) return <Loading />;
 
   const mayAdd = data.viewer.canRecord;
   const none = split.active.length === 0 && split.archived.length === 0;

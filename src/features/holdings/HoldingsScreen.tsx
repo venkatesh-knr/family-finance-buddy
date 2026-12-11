@@ -15,7 +15,7 @@ import type { IsoDate } from '../../lib/dates.ts';
 import { money, percentOfCost } from '../../lib/money.ts';
 import { formatQuantityGrouped } from '../../lib/quantity.ts';
 import type { HoldingListing, InstrumentKind } from '../../repo/types.ts';
-import { Problem } from '../../ui/primitives.tsx';
+import { Loading, Problem } from '../../ui/primitives.tsx';
 import { kindLabel } from '../../ui/labels.ts';
 import { splitFundName } from './fundName.ts';
 import { groupHoldings, matchesFilter, type Filter, type ListHolding, type Sort } from './holdingGroups.ts';
@@ -280,7 +280,7 @@ export function HoldingsScreen({
     [scope, listing, allRows, paidOut],
   );
 
-  if (loading) return <p className="note px-4.5 py-4.5">Loading…</p>;
+  if (loading) return <Loading className="px-4.5 py-4.5" />;
   if (problem !== null && listing === null) {
     return (
       <div className="px-4.5 py-4.5">

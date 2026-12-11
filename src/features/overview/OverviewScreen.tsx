@@ -56,7 +56,7 @@ import { AssetsOverTime } from './AssetsOverTime.tsx';
 import { InvestedCard } from './InvestedCard.tsx';
 import { historyAbsence, namesFor } from './historyAbsence.ts';
 import { unvaluedPhrase } from './unvaluedPhrase.ts';
-import { Field } from '../../ui/primitives.tsx';
+import { Field, Loading } from '../../ui/primitives.tsx';
 import { formatIsoDate } from '../../lib/dates.ts';
 import { exactMoney, formatMoney, money, percentOfCost, type Money } from '../../lib/money.ts';
 import { Absent, Button, Card, Caveat, Delta, Amount, Attention, Pill, Problem, Stat, Unit } from '../../ui/primitives.tsx';
@@ -387,7 +387,7 @@ export function OverviewScreen({
     }
   }, [listing, fixedIncome, lastMonthEnd, load]);
 
-  if (loading && listing === null) return <p className="note py-4.5">Loading…</p>;
+  if (loading && listing === null) return <Loading className="py-4.5" />;
   if (noHousehold) return <JoinHousehold onJoined={() => void load()} />;
   if (problem !== null && listing === null) {
     return (
