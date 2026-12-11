@@ -62,7 +62,8 @@ select is_empty(
 select is_empty(
   $q$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'S'
-         and not has_sequence_privilege('backup_reader', c.oid, 'SELECT') $q$,
+         -- a CASE, because the planner may evaluate this for an index before it has applied relkind = 'S'
+         and case when c.relkind = 'S' then not has_sequence_privilege('backup_reader', c.oid, 'SELECT') end $q$,
   'backup_reader can read every sequence in public, so a restore can set them where they were');
 
 -- Row-level security does not hide a household from it. A household is made here as the test's own role, and
