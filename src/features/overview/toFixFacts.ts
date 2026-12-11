@@ -14,17 +14,27 @@ export function toFixFacts(options: {
   readonly stale: readonly { readonly holdingId: string; readonly lastRead: IsoDate }[];
   /** "Fund · Member", as Overview names a holding. */
   readonly holdingName: (holdingId: string) => string;
-  readonly policies: readonly { readonly id: string; readonly name: string; readonly renewalOn: IsoDate | null; readonly isLapsed: boolean }[];
+  readonly policies: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly renewalOn: IsoDate | null;
+    readonly isLapsed: boolean;
+    readonly premiumsEndOn: IsoDate | null;
+  }[];
 }): FixFacts {
+  // The fund and not the member, as the board names "Axis Bluechip"; but two members holding the same fund would read as one name twice, so the member stays then.
+  const fundOf = (id: string): string => options.holdingName(id).split(' · ')[0] ?? 'A holding';
+  const seen = new Map<string, number>();
+  for (const entry of options.stale) seen.set(fundOf(entry.holdingId), (seen.get(fundOf(entry.holdingId)) ?? 0) + 1);
   return {
     staleHoldings: options.stale.map((entry) => ({
       id: entry.holdingId,
-      // The fund and not the member: the board names "Axis Bluechip", and the household's own list of holdings has the member beside it.
-      name: options.holdingName(entry.holdingId).split(' · ')[0] ?? 'A holding',
+      name: (seen.get(fundOf(entry.holdingId)) ?? 0) > 1 ? options.holdingName(entry.holdingId) : fundOf(entry.holdingId),
       daysOld: Math.max(0, daysBetween(entry.lastRead, options.today)),
     })),
+    // A policy whose premiums have ended has no more dates to put on the Calendar, so a renewal date would add nothing: it is left out.
     policiesWithoutRenewal: options.policies
-      .filter((policy) => !policy.isLapsed && policy.renewalOn === null)
+      .filter((policy) => !policy.isLapsed && policy.renewalOn === null && (policy.premiumsEndOn === null || policy.premiumsEndOn >= options.today))
       .map((policy) => ({ id: policy.id, name: policy.name })),
     unclosedMonths: [],
     importLines: [],

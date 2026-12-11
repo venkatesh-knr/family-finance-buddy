@@ -26,12 +26,39 @@ describe('toFixFacts', () => {
       stale: [],
       holdingName: name,
       policies: [
-        { id: 'p1', name: 'Family floater', renewalOn: null, isLapsed: false },
-        { id: 'p2', name: 'Old term plan', renewalOn: null, isLapsed: true },
-        { id: 'p3', name: 'Motor', renewalOn: '2027-03-01', isLapsed: false },
+        { id: 'p1', name: 'Family floater', renewalOn: null, isLapsed: false, premiumsEndOn: null },
+        { id: 'p2', name: 'Old term plan', renewalOn: null, isLapsed: true, premiumsEndOn: null },
+        { id: 'p3', name: 'Motor', renewalOn: '2027-03-01', isLapsed: false, premiumsEndOn: null },
       ],
     });
     expect(facts.policiesWithoutRenewal).toEqual([{ id: 'p1', name: 'Family floater' }]);
+  });
+
+  it('leaves out a policy whose premiums have ended, which a renewal date would not put on the Calendar', () => {
+    const facts = toFixFacts({
+      today: '2026-12-11',
+      stale: [],
+      holdingName: name,
+      policies: [
+        { id: 'p1', name: 'Paid up', renewalOn: null, isLapsed: false, premiumsEndOn: '2026-06-01' },
+        { id: 'p2', name: 'Ends today', renewalOn: null, isLapsed: false, premiumsEndOn: '2026-12-11' },
+      ],
+    });
+    expect(facts.policiesWithoutRenewal).toEqual([{ id: 'p2', name: 'Ends today' }]);
+  });
+
+  it('keeps the member when two holdings would otherwise have the same name', () => {
+    const facts = toFixFacts({
+      today: '2026-12-11',
+      stale: [
+        { holdingId: 'a', lastRead: '2026-12-02' },
+        { holdingId: 'b', lastRead: '2026-12-02' },
+        { holdingId: 'c', lastRead: '2026-12-02' },
+      ],
+      holdingName: (id) => (id === 'c' ? 'Gold 22K · Asha' : id === 'a' ? 'Axis Bluechip · Venkatesh' : 'Axis Bluechip · Asha'),
+      policies: [],
+    });
+    expect(facts.staleHoldings.map((h) => h.name)).toEqual(['Axis Bluechip · Venkatesh', 'Axis Bluechip · Asha', 'Gold 22K']);
   });
 
   it('leaves the three kinds it cannot read empty', () => {

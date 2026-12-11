@@ -449,7 +449,7 @@ export function OverviewScreen({
                     {formatIsoDate(staleness.oldest)} to{' '}
                     {formatIsoDate(staleness.newest ?? staleness.oldest)}.
                     {staleness.stale.length > 0 &&
-                      ` ${String(staleness.stale.length)} of them ${staleness.stale.length === 1 ? 'is' : 'are'} more than ${String(STALE_AFTER_DAYS)} days behind the newest; they are named under Needs attention.`}
+                      ` ${String(staleness.stale.length)} of them ${staleness.stale.length === 1 ? 'is' : 'are'} more than ${String(STALE_AFTER_DAYS)} days behind the newest; they are listed under To fix.`}
                   </p>
                 )}
                 {!plansFailed && shownUnbalanced === 0 && shownDebts.length === 0 && (

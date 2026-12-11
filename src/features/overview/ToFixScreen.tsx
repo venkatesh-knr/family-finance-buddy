@@ -10,10 +10,10 @@ import { useOverviewData } from './useOverviewData.ts';
  */
 export function ToFixScreen({ householdId, displayCurrency }: { householdId: string | null; displayCurrency: string }) {
   const { scope } = useScope();
-  const { loading, listing, staleness, holdingName, planListing, today } = useOverviewData({ householdId, displayCurrency, scope });
+  const { loading, listing, problem, plansFailed, staleness, holdingName, planListing, today } = useOverviewData({ householdId, displayCurrency, scope });
   const facts = useMemo(
     () => toFixFacts({ today, stale: staleness.stale, holdingName, policies: planListing?.policies ?? [] }),
     [today, staleness.stale, holdingName, planListing],
   );
-  return <ToFixView facts={facts} loading={loading && listing === null} />;
+  return <ToFixView facts={facts} loading={loading && listing === null} unreadable={problem !== null || plansFailed} />;
 }
