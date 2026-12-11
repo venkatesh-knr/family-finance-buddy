@@ -72,6 +72,16 @@ done the nightly run fails, on purpose, with a message naming what is missing.
 `alter role backup_reader with nologin;` stops the backup at once. A new password is the same `alter role` as step 2,
 followed by updating the secret. If the token or the connection string may have leaked, do both.
 
+## The daily health check
+
+`.github/workflows/health.yml` (roadmap slice 4.7) looks every morning, India time, at three things that fail quietly:
+the site answers and is the app; the newest backup in the backups repository is under 26 hours old; the newest
+non-manual price row was fetched under 2 days ago (the only thing it reads from the database, read as `backup_reader`:
+a time, never a figure). A failure opens **one** issue labelled `health`, naming what failed, and the next failing run
+comments on it; a healthy run closes it. The issue is the alert, which reaches your email through GitHub, so make sure
+notifications for this repository are on. It uses the same three settings as the backup, so until you have set them it
+fails and says no backup or price fetch could be found.
+
 ## Reading the monthly drill
 
 It is green only if all of these held:

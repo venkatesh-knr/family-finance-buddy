@@ -1,0 +1,95 @@
+name: health
+
+# A daily look that the things which fail quietly have not (docs/roadmap.md slice 4.7):
+#   - the site answers, and the page is the app and not a Pages error page;
+#   - the last backup is under 26 hours old (the newest release in the private backups repository);
+#   - the last price fetch is under 2 days old (the newest non-manual row of `price`, read as backup_reader).
+# A failure opens ONE issue and names what failed; the next run adds to it rather than opening another, and a
+# healthy run closes it. A GitHub issue is the alert: it reaches the owner's email without any service of ours.
+#
+# It uses the backup's own credentials (BACKUP_DATABASE_URL, BACKUP_REPO_TOKEN, BACKUP_REPO; see
+# docs/runbook-restore.md). Nothing is read with the Supabase secret key, and no figure is read: only the time of the
+# newest price row. Until those are set it fails on purpose, saying no backup or price fetch could be found.
+#
+# 03:00 UTC is 08:30 in India, about six hours after the nightly backup, so a missed night shows the same morning.
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  look:
+    name: Site, backup, prices
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: https://venkatesh-knr.github.io/family-finance-buddy/
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      # Each reading is allowed to fail on its own: a failed look is written down as "no reading", which the verdict
+      # counts as a problem, so one dead source does not hide the other two.
+      - name: Take the three readings
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          code="$(curl -s -o "$RUNNER_TEMP/site.html" -w '%{http_code}' --max-time 30 "$SITE_URL" || true)"
+          [ "$code" = "000" ] && code=""
+          echo "SITE_STATUS=$code" >> "$GITHUB_ENV"
+          if grep -q 'id="root"' "$RUNNER_TEMP/site.html" 2>/dev/null; then echo "SITE_HAS_APP=true" >> "$GITHUB_ENV"; else echo "SITE_HAS_APP=false" >> "$GITHUB_ENV"; fi
+
+          backup=""
+          if [ -n "$TOKEN" ] && [ -n "$REPO" ]; then
+            backup="$(GH_TOKEN="$TOKEN" gh release list --repo "$REPO" --limit 1 --json createdAt --jq '.[0].createdAt // empty' || true)"
+          fi
+          echo "LAST_BACKUP_AT=$backup" >> "$GITHUB_ENV"
+
+          price=""
+          if [ -n "$URL" ]; then
+            price="$(psql "$URL" -At -c "select to_char(max(fetched_at) at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from public.price where source <> 'manual'" || true)"
+          fi
+          echo "LAST_PRICE_FETCH_AT=$price" >> "$GITHUB_ENV"
+
+      - name: Judge
+        id: judge
+        run: node scripts/health-check.mjs
+
+      - name: Open or update the one issue
+        if: failure() && steps.judge.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMS: ${{ steps.judge.outputs.problems }}
+        run: |
+          gh label create health --color B60205 --description "A daily health check failed" --force
+          body="$(printf 'The daily health check found:\n\n%s\n\nRun: %s/%s/actions/runs/%s\n\nThis issue closes itself when a check passes.' "$PROBLEMS" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          n="$(gh issue list --label health --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "$body"
+          else
+            gh issue create --label health --title "Health check failed" --body "$body"
+          fi
+
+      - name: Close the issue if everything is healthy again
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n="$(gh issue list --label health --state open --json number --jq '.[0].number // empty' || true)"
+          [ -z "$n" ] || gh issue close "$n" --comment "Healthy again as of $(date -u +%Y-%m-%dT%H:%MZ)."
