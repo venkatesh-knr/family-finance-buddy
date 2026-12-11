@@ -277,14 +277,17 @@ The three recovery boards (`RecoveryCodes`, `RecoveryUseCode`, `RecoveryOwner`, 
 were drawn from this document and made two choices it had not made. Both are `proposed`, in the way a Departure is: a
 build follows them only once the owner has said so, and the owner may reverse either.
 
-1. **Print only, no Copy.** The screen that shows the ten codes offers Print and no Copy button, because a copied code
-   lands in a clipboard history and a printed one does not. (Decision 1 said "on paper"; this is what that means on screen.)
-2. **Leaving the codes screen without ticking "I have kept these" retires those ten,** and a new set is shown at the next
+1. **Leaving the codes screen without ticking "I have kept these" retires those ten,** and a new set is shown at the next
    sign-in. Done stays off until the tick is made (Decision 6). Without this, a person could close the screen having
    saved nothing and be left holding codes that were never shown a second time and that they do not have.
+2. **The recovery invitation asks for no email.** The member redeems it from the sign-in screen (a link beside "Use an invite
+   code") with the code and a new password, and no address is typed: the code is bound to one account, so nothing in the
+   request names an account. This is RC-I2 applied to the invitation as it is to a recovery code, and it is why
+   `recover-with-invite` takes a code and a password and nothing else.
 
-Two more things on the boards are consequences of the rules above and add no rule: the owner is asked for a fresh
-authenticator code before a recovery invitation is made, as for making new codes; and the reminder after a year can be
+Two more things on the boards follow from rules already here and add none: the screen showing the ten codes offers Print and no
+Copy, which is what Decision 1's "on paper" means (a copied code lands in a clipboard history); and the owner is asked for a
+fresh authenticator code before a recovery invitation is made, as for making new codes. The yearly reminder (Decision 5) can be
 dismissed by the person it is for.
 
 ## Not in scope
