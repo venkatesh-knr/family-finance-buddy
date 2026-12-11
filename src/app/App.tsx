@@ -16,6 +16,7 @@ import { AccountsTab } from '../features/money/AccountsTab.tsx';
 import { MoneyScreen } from '../features/money/MoneyScreen.tsx';
 import { usePostRecurring } from './usePostRecurring.ts';
 import { OverviewScreen } from '../features/overview/OverviewScreen.tsx';
+import { ToFixScreen } from '../features/overview/ToFixScreen.tsx';
 import { HoldingsScreen } from '../features/holdings/HoldingsScreen.tsx';
 import { FireScreen } from '../features/plan/PlanScreen.tsx';
 import { TaxScreen } from '../features/tax/TaxScreen.tsx';
@@ -402,7 +403,10 @@ function SignedIn({
             onDisplayCurrency={onDisplayCurrency}
           />
         )}
-        {screen === 'overview' && (
+        {screen === 'overview' && params.get('view') === 'to-fix' && (
+          <ToFixScreen householdId={householdId} displayCurrency={displayCurrency} />
+        )}
+        {screen === 'overview' && params.get('view') !== 'to-fix' && (
           <OverviewScreen
             privacy={privacy}
             householdId={householdId}

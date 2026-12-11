@@ -62,6 +62,8 @@ import { exactMoney, formatMoney, money, percentOfCost, type Money } from '../..
 import { Absent, Button, Card, Caveat, Delta, Amount, Attention, Pill, Problem, Stat, Unit } from '../../ui/primitives.tsx';
 import { AssetTile } from '../../ui/AssetTile.tsx';
 import { hashFor } from '../../app/route.ts';
+import { ToFixCard } from './ToFix.tsx';
+import { toFixFacts } from './toFixFacts.ts';
 import { kindLabel } from '../../ui/labels.ts';
 import { JoinHousehold } from '../household/JoinHousehold.tsx';
 import { ScopeSwitch, useScope, whose } from '../../app/scope.tsx';
@@ -258,6 +260,12 @@ export function OverviewScreen({
       }),
     };
   }, [planListing, valuations, fire.liquid, rates, today]);
+
+  // What To fix is made of, from what this screen has read. Stale readings and policies with no renewal date today; see toFixFacts.ts for the rest.
+  const fixFacts = useMemo(
+    () => toFixFacts({ today, stale: staleness.stale, holdingName, policies: planListing?.policies ?? [] }),
+    [today, staleness.stale, holdingName, planListing],
+  );
 
   const privateLeftOut = scope === 'household' && hiddenAssets.length > 0;
   const privateSums = hiddenAssets.map((entry) => formatMoney(entry.total, { privacy })).join(' + ');
@@ -1076,7 +1084,8 @@ export function OverviewScreen({
         <ComingUp privacy={privacy} householdId={householdId} />
       </div>
 
-      <div className="lg:col-span-2 lg:col-start-1 lg:row-start-5">
+      <div className="flex flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-start-5">
+        <ToFixCard facts={fixFacts} />
         <Card
           title="Needs attention"
           aside={
@@ -1095,7 +1104,6 @@ export function OverviewScreen({
           {gaps.peak.missingMonths.length === 0 &&
           gaps.line.missingMonths.length === 0 &&
           gaps.neverRead.length === 0 &&
-          staleness.stale.length === 0 &&
           alerts.length === 0 &&
           (protection?.facts.renewals.length ?? 0) === 0 &&
           !fixedIncomeFailed &&
@@ -1266,24 +1274,6 @@ export function OverviewScreen({
                     ? 'A maturity close by would not show here, and the month cannot be closed. '
                     : 'A downgrade would not show here. '}
                   It is not that there are none: the request failed. Reload to try again.
-                </Attention>
-              )}
-              {staleness.stale.length > 0 && (
-                <Attention
-                  headline={
-                    <>
-                      {staleness.stale.length}{' '}
-                      {staleness.stale.length === 1 ? 'reading is' : 'readings are'} more than{' '}
-                      {STALE_AFTER_DAYS} days behind the newest
-                    </>
-                  }
-                  names={staleness.stale.map(
-                    (entry) => `${holdingName(entry.holdingId)} — last read ${formatIsoDate(entry.lastRead)}`,
-                  )}
-                  namesLabel="Which holdings"
-                >
-                  They are in every total at the value last read, so the total is only as current as
-                  its oldest part.
                 </Attention>
               )}
               {shortPositions.length > 0 && (
