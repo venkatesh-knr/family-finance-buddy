@@ -45,15 +45,10 @@
     />
 
     <!--
-      Three faces, three jobs (docs/tokens.md §3). Newsreader for titles, Public
-      Sans for everything read as prose, IBM Plex Mono for every number.
+      Three faces, three jobs (docs/tokens.md §3): Newsreader for titles, Public Sans for everything
+      read as prose, IBM Plex Mono for every number. They are served from this site (the @fontsource
+      packages, imported in src/main.tsx), so opening the app makes no request to a font host.
     -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
-    />
   </head>
   <body>
     <div id="root"></div>

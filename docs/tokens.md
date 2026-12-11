@@ -341,7 +341,7 @@ is at least 3:1 against the track it sits in, in both themes.
 
 ## 3. Type
 
-Three faces, three jobs. Load from Google Fonts with real fallback stacks.
+Three faces, three jobs. Self-hosted, not loaded from a font host (the `@fontsource` packages, Latin subset, imported in `src/main.tsx`: Newsreader 500, Public Sans 400, 500 and 600, IBM Plex Mono 400 and 500), with real fallback stacks. Opening the app makes no request to a third party.
 
 ```css
 --font-display: "Newsreader", Georgia, "Times New Roman", serif;

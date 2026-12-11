@@ -38,11 +38,8 @@ perception issue.**
    backup workflow in blueprint §15 was never built, and the free tier includes
    no backups. Today the live database is the only copy of the household's
    history.
-2. **No Content-Security-Policy.** Nothing limits which hosts the page may load
-   code from or send data to.
-3. **Fonts load from Google at runtime.** Every launch makes a request to a third
-   party, revealing the visitor's IP address, which quietly contradicts "nothing
-   phones home on launch".
+2. ~~No Content-Security-Policy.~~ **A policy was already built into the page, but loosely; tightened in v0.4.0.** It allows the page itself and the Supabase project and nothing else, with no inline script or style and no eval, and it is asserted by a test that reads the built page (`docs/decisions.md`, 11 December 2026).
+3. ~~Fonts load from Google at runtime.~~ **Built in v0.4.0.** The three families are self-hosted, so opening the app makes no request to a third party.
 4. ~~No `SECURITY.md`~~ **Built in v0.4.0.** `SECURITY.md` says how to report privately (GitHub's private vulnerability reporting, so there is no email address to keep), what is in scope, the response times aimed for, and what the app never stores. The reporting button needs a repository setting that only the maintainer can turn on (`docs/handoff.md`).
 5. ~~No dependency update configuration~~ **Built in v0.4.0.** `.github/dependabot.yml`: npm and GitHub Actions, weekly, minor and patch updates grouped, at most five open, and the Actions keep their commit-SHA pin. Secret scanning with push protection is a repository setting, also the maintainer's.
 
@@ -51,8 +48,8 @@ perception issue.**
 ### Quick wins — hours each, highly visible
 
 - **Self-host the three font families.** No third-party request when the app
-  opens.
-- **A Content-Security-Policy as a `<meta>` tag.** GitHub Pages cannot send
+  opens. *Built in v0.4.0.*
+- **A Content-Security-Policy as a `<meta>` tag.** *Built in v0.4.0, except publishing the allow-list in the app (the "Where your data is" screen).* GitHub Pages cannot send
   headers, but a meta CSP covers `script-src`, `connect-src` and `img-src`:
   `'self'`, the Supabase project, and the price sources — nothing else. Two
   directives are header-only (`frame-ancestors`, reporting), so add a small
@@ -94,11 +91,14 @@ perception issue.**
 
 ### Hardening the backend — as tests, not care
 
-- **Schema-wide pgTAP assertions**: every table in `public` has row-level
-  security enabled and at least one policy; every `security definer` function
-  sets `search_path` and is not executable by `anon`; aggregate functions return
-  sums, never rows. A new table without a policy then fails the deploy instead of
-  relying on someone remembering.
+- **Schema-wide pgTAP assertions** (built in v0.4.0, `supabase/tests/standing_rls.test.sql`):
+  every table in `public` has row-level security enabled and forced and at least
+  one policy; no table grants `DELETE` to `anon` or `authenticated`; every table
+  holding household data has its audit trigger; every `security definer`
+  function sets `search_path` and is not executable by `anon`. A new table
+  without a policy then fails the deploy instead of relying on someone
+  remembering. Not yet asserted: that aggregate functions return sums, never
+  rows.
 - **Rotate the service key on a schedule**, and give CI jobs a scoped database
   role, never the full key (`architecture-runtime.md`).
 - **Auth configuration**: unused providers off, email confirmation on, rate

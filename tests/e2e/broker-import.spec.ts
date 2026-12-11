@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import { mkdirSync } from 'node:fs';
 import { testName } from './created.ts';
 import { openHolding } from './holdings.ts';
+import { freshCode } from './totp.ts';
 
 /**
  * Import a broker's file (docs/build-plan.md step 7c; docs/decisions.md, "Broker files" and "The broker import boards"; the boards BrokerImportChoose to BrokerImportConfirm).
@@ -56,6 +57,13 @@ async function open(page: Page) {
 const choose = (page: Page, ...files: Awaited<ReturnType<typeof workbook>>[]) => page.getByTestId('broker-files').setInputFiles(files);
 const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: true });
 const importButton = (page: Page) => page.getByRole('button', { name: 'Import', exact: true });
+const codeField = (page: Page) => page.getByLabel('Code from your authenticator app');
+
+/** Import, with the fresh code it asks for (docs/later.md): the field is on the last step, above the button. */
+async function importNow(page: Page) {
+  await codeField(page).fill(await freshCode());
+  await importButton(page).click();
+}
 
 /** The preview of the files, opened from the choose step. */
 async function toPreview(page: Page) {
@@ -116,7 +124,7 @@ test('a tradewise file is previewed, written once, and the same file again write
 
   await next(page).click();
   await expect(page.getByTestId('confirm-sentence').first()).toHaveText('This writes 1 purchase and 1 sale.');
-  await importButton(page).click();
+  await importNow(page);
   await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: 'What was written' })).toContainText('1 purchase and 1 sale written');
 
@@ -164,7 +172,7 @@ test('a stock whose sale first in, first out takes from another purchase is refu
 
   await next(page).click();
   await expect(page.getByTestId('confirm-sentence').first()).toHaveText('This writes 1 purchase and 1 sale. 1 stock is refused, and nothing is written for it.');
-  await importButton(page).click();
+  await importNow(page);
   await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
   // The result says what did, in the past, and writes nothing for the refused stock.
   await expect(page.getByRole('alert')).toContainText(`Nothing for ${refused} was written.`);
@@ -187,7 +195,7 @@ test('a holdings statement states quantities, shows the broker’s price in word
   await expect(row).toContainText('Not counted as cost');
   await expect(page.getByTestId('broker-import')).not.toContainText(/profit|unrealized|▲|▼/i);
   await next(page).click();
-  await importButton(page).click();
+  await importNow(page);
   await expect(page.getByRole('region', { name: 'What was written' })).toContainText('1 quantity stated, as on 19 Nov 2026', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Done' }).click();
 
@@ -271,12 +279,39 @@ test('INDmoney trades are written in dollars with the commission said apart, and
   await next(page).click();
   await expect(page.getByTestId('confirm-sentence')).toHaveCount(2);
   await expect(page.getByTestId('confirm-sentence').nth(1)).toHaveText(`1 stock is written with a note to check: ${sold}.`);
-  await importButton(page).click();
+  await importNow(page);
   await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: 'To check' })).toContainText(`Check: ${sold}: 1 sold on 3 Feb 2025 has no purchase on record`);
   await expect(page.getByRole('region', { name: 'What was written' })).toContainText('1 purchase and 2 sales written');
 });
 
+test('Import asks for a fresh authenticator code: not offered without six digits, a wrong code writes nothing, and the right one imports', async ({ page }) => {
+  test.setTimeout(240_000);
+  const symbol = testName('bi-code');
+  await open(page);
+  await choose(page, await exitsFile('tradewise.xlsx', exitRow(symbol, '2024-01-05', '2025-03-10', 10, 15000, 18000)));
+  await toPreview(page);
+  await next(page).click();
+
+  // The field is on the last step, under the summary and above Import, with the statement import's wording.
+  await expect(codeField(page)).toBeVisible();
+  await expect(page.getByText('An import writes to the household’s record, so it asks for a fresh code first.')).toBeVisible();
+  await expect(importButton(page)).toBeDisabled();
+  await codeField(page).fill('12345');
+  await expect(importButton(page)).toBeDisabled();
+
+  // Six digits that are not the code: refused with the server's words, and nothing is written.
+  await codeField(page).fill('000000');
+  await expect(importButton(page)).toBeEnabled();
+  await importButton(page).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByTestId('import-done')).toHaveCount(0);
+  await expect(page.getByTestId('broker-step')).toHaveText('Check, then import');
+
+  await importNow(page);
+  await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('region', { name: 'What was written' })).toContainText('1 purchase and 1 sale written');
+});
 test('the page does not scroll sideways at this width, and has no accessibility violations on its steps', async ({ page }) => {
   test.setTimeout(240_000);
   const symbol = testName('bi-a11y');
@@ -341,7 +376,7 @@ test.describe('@screens', () => {
       await shot('3-preview');
       await next(page).click();
       await shot('4-confirm');
-      await importButton(page).click();
+      await importNow(page);
       await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
       await shot('5-result');
     });
