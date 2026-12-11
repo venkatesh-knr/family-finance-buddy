@@ -47,7 +47,12 @@ end
 $empty$;
 SQL
 
-# Triggers are switched off for this connection with session_replication_role, not with pg_restore --disable-triggers:
-# that option alters each table's system triggers, which even the project's postgres role is not allowed to do.
-PGOPTIONS='-c session_replication_role=replica' pg_restore --dbname "${URL}" --data-only --no-owner --exit-on-error --single-transaction "${DUMP}"
+# Triggers are switched off for the session with session_replication_role, in the same psql session that loads the
+# data: not with pg_restore --disable-triggers (it alters each table's system triggers, which even the project's
+# postgres role may not do), and not with PGOPTIONS (the same role may set the parameter in a session but is refused it
+# in the connection's start-up). pg_restore writes the data as SQL, and psql runs it inside one transaction.
+{
+  echo "set session_replication_role = replica;"
+  pg_restore --data-only --no-owner --file - "${DUMP}"
+} | psql "${URL}" -v ON_ERROR_STOP=1 --single-transaction -q
 echo "Restored."

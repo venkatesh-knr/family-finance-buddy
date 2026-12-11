@@ -114,7 +114,7 @@ When the live project is lost or ruined. Take it slowly; nothing here is urgent 
    I_AM_RESTORING_INTO=<the new project's host> bash scripts/backup-restore.sh restore.dump "<superuser URL>"
    ```
    The script empties `public` first and refuses a host that is not local unless it is named like this, so a stray
-   paste cannot empty the live project. It restores with triggers off (`session_replication_role = replica`): no audit rows are written about the restore
+   paste cannot empty the live project. It restores with triggers off (`session_replication_role = replica`, set in the psql session that loads the data): no audit rows are written about the restore
    itself, and none of the old ones are lost.
 6. **Check:** run `scripts/backup-counts.sh` on the new project and compare it with the numbers in the last drill's log.
 7. **Point the site at it:** change the `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` repository variables,
