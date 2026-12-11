@@ -67,7 +67,7 @@ reset role;
 -- would put an error of up to half a paise on every converted figure, which
 -- compounds across a portfolio.
 select is(
-  (select rate::text from public.fx_rate where base_currency = 'USD'),
+  (select rate::text from public.fx_rate where base_currency = 'USD' and household_id = 'feee0000-0000-4000-8000-00000000e001'),
   '88.4500000000',
   'a rate keeps ten decimal places, because it is a ratio and not money'
 );

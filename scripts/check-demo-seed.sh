@@ -22,6 +22,9 @@ set -euo pipefail
 
 DB="${1:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 EMAIL='seed-smoke@demo.test'
+# The throwaway account's id. The restore drill sets another, because a policy test uses this one for a fixture of its own
+# and would collide with the account when it runs on a copy of this database.
+USER_ID="${SEED_USER_ID:-99999999-9999-4999-8999-999999999999}"
 
 psql "${DB}" -v ON_ERROR_STOP=1 -q <<SQL
 -- A throwaway account and demo household for the seed to fill. Created the
@@ -34,7 +37,7 @@ insert into auth.users
    email_change_token_new, email_change_token_current,
    phone_change, phone_change_token, reauthentication_token)
 values
-  ('00000000-0000-0000-0000-000000000000', '99999999-9999-4999-8999-999999999999',
+  ('00000000-0000-0000-0000-000000000000', '${USER_ID}',
    'authenticated', 'authenticated', '${EMAIL}', 'not-a-real-hash', now(),
    now(), now(), '{"provider":"email","providers":["email"]}', '{}',
    '', '', '', '', '', '', '', '');
@@ -48,7 +51,7 @@ declare
   v_member    uuid;
 begin
   select id into v_account from public.user_account
-   where auth_user_id = '99999999-9999-4999-8999-999999999999';
+   where auth_user_id = '${USER_ID}';
 
   insert into public.household (name, kind, base_currency, display_currency, fy_start_month)
   values ('Seed smoke test', 'demo', 'INR', 'INR', 4) returning id into v_household;

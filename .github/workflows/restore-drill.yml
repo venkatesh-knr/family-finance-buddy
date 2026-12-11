@@ -92,7 +92,7 @@ jobs:
       - name: Seed the local source
         if: steps.source.outputs.live == 'false'
         run: |
-          bash scripts/check-demo-seed.sh
+          SEED_USER_ID=abababab-0000-4000-8000-00000000f001 bash scripts/check-demo-seed.sh
           psql "$LOCAL_SUPERUSER_URL" -v ON_ERROR_STOP=1 -q -c "alter role backup_reader with password 'drill-only'"
 
       - name: Rehearse the restore (local source)
