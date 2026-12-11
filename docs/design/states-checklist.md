@@ -17,7 +17,7 @@ real iOS phone are slice 4.9's other half and are not recorded here.
 
 | Piece | What it does | Gap |
 |---|---|---|
-| Loading | `<p className="note">Loading…</p>`, repeated in ten screens | It is a plain paragraph with no `role="status"`, so a screen reader is not told the page is waiting and then not told it arrived. **Gap L1.** |
+| Loading | `<p className="note">Loading…</p>`, repeated in ten screens | It is a plain paragraph with no `role="status"`, so a screen reader is not told the page is waiting and then not told it arrived. **Gap L1, done in #282.** |
 | Error | `Problem` in `src/ui/primitives.tsx:944`: `role="alert"`, the `!` mark as well as the colour | None. It names the cause on each screen. |
 | Caveat, absence | `Notice`, `Caveat`, `Absent`: a sentence always visible, the reasons folded | None found. |
 | Permission | There is no shared piece. Each screen says in a note what the role cannot do ("Your role in this household is …, which can read but not record") | Worded differently on each; not a gap in itself, see P1. |
@@ -62,7 +62,7 @@ That is the minimum, and it is the whole of it.
 
 | Id | Gap | Size of the fix |
 |---|---|---|
-| **L1** | Loading is announced to no one. Make it one shared piece with `role="status"`, and use it in the ten screens. | Small in lines, but it touches `src/ui/primitives.tsx` and ten screens, so by the project's own rule it is considerable and needs the full e2e run. |
+| ~~**L1**~~ | ~~Loading is announced to no one. Make it one shared piece with `role="status"`, and use it in the ten screens.~~ **Done in #282:** one `Loading` with `role="status"` in 16 files. | Small in lines, but it touches `src/ui/primitives.tsx` and ten screens, so by the project's own rule it is considerable and needs the full e2e run. |
 | **E1** | Money and Expenses have no empty state found: a household with no entries sees what? | Check on a fresh household; probably a sentence. |
 | **E2** | Tax has no empty state found for a member with no sales. | Check. |
 | **P2** | Calendar, Reports and Settings: the permission-denied wording is unchecked. | Read, then probably nothing. |
