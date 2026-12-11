@@ -40,9 +40,8 @@ perception issue.**
    history.
 2. ~~No Content-Security-Policy.~~ **A policy was already built into the page, but loosely; tightened in v0.4.0.** It allows the page itself and the Supabase project and nothing else, with no inline script or style and no eval, and it is asserted by a test that reads the built page (`docs/decisions.md`, 11 December 2026).
 3. ~~Fonts load from Google at runtime.~~ **Built in v0.4.0.** The three families are self-hosted, so opening the app makes no request to a third party.
-4. **No `SECURITY.md`** with a disclosure address.
-5. **No dependency update or vulnerability alerts** (no Dependabot
-   configuration).
+4. ~~No `SECURITY.md`~~ **Built in v0.4.0.** `SECURITY.md` says how to report privately (GitHub's private vulnerability reporting, so there is no email address to keep), what is in scope, the response times aimed for, and what the app never stores. The reporting button needs a repository setting that only the maintainer can turn on (`docs/handoff.md`).
+5. ~~No dependency update configuration~~ **Built in v0.4.0.** `.github/dependabot.yml`: npm and GitHub Actions, weekly, minor and patch updates grouped, at most five open, and the Actions keep their commit-SHA pin. Secret scanning with push protection is a repository setting, also the maintainer's.
 
 ## Enhancements
 
@@ -56,9 +55,9 @@ perception issue.**
   directives are header-only (`frame-ancestors`, reporting), so add a small
   frame-busting guard. Then publish the allow-list in the app: "this app can talk
   to exactly these addresses". A test asserts the CSP's contents.
-- **`SECURITY.md`** with a disclosure address.
+- **`SECURITY.md`** with a disclosure route. *Built in v0.4.0: private vulnerability reporting, not an address.*
 - **Dependabot, plus GitHub's secret scanning and push protection.** Free on a
-  public repository.
+  public repository. *Dependabot built in v0.4.0; the two settings are the maintainer's to switch on.*
 - **Show the build.** The commit hash and build date in Settings, linking to that
   exact commit, so anyone can match the running app to its source. Optionally,
   GitHub artifact attestations for the deployed bundle.

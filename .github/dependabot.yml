@@ -1,0 +1,46 @@
+# Dependency updates, weekly (docs/design/trust-and-security.md, "Disclosure and supply chain").
+#
+# Minor and patch updates arrive as ONE grouped pull request per ecosystem, so a week's routine
+# bumps are one thing to read and one CI run. A major version is never grouped: it comes alone,
+# because it is the one that can change behaviour. At most five are open at a time.
+#
+# GitHub Actions are pinned to a commit (scripts/check-actions-pinned.sh, which CI runs on every
+# pull request, Dependabot's included). Dependabot keeps that pin: for `uses: owner/repo@<sha> # v5`
+# it moves the SHA and rewrites the version in the trailing comment. That comment is what lets it
+# find the version, so every `uses:` line in .github/workflows keeps one.
+#
+# Updates are proposals. Nothing merges itself: CI has to pass, and the maintainer merges.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: 'deps'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: 'ci'
