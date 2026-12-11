@@ -95,11 +95,14 @@ perception issue.**
 
 ### Hardening the backend — as tests, not care
 
-- **Schema-wide pgTAP assertions**: every table in `public` has row-level
-  security enabled and at least one policy; every `security definer` function
-  sets `search_path` and is not executable by `anon`; aggregate functions return
-  sums, never rows. A new table without a policy then fails the deploy instead of
-  relying on someone remembering.
+- **Schema-wide pgTAP assertions** (built in v0.4.0, `supabase/tests/standing_rls.test.sql`):
+  every table in `public` has row-level security enabled and forced and at least
+  one policy; no table grants `DELETE` to `anon` or `authenticated`; every table
+  holding household data has its audit trigger; every `security definer`
+  function sets `search_path` and is not executable by `anon`. A new table
+  without a policy then fails the deploy instead of relying on someone
+  remembering. Not yet asserted: that aggregate functions return sums, never
+  rows.
 - **Rotate the service key on a schedule**, and give CI jobs a scoped database
   role, never the full key (`architecture-runtime.md`).
 - **Auth configuration**: unused providers off, email confirmation on, rate
