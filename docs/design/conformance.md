@@ -92,6 +92,9 @@ Screens drawn on boards proposed on 11 December 2026 (`docs/roadmap.md`) that th
 | Calendar: the next seven days | planned | CalendarSummaryReminders (phone 1) | v0.5 | 5.6. To pay, expected, overdue and net expected, rupees only. |
 | Calendar: reminder settings | planned | CalendarSummaryReminders (phone 2) | v0.5 | 5.5. Lead time and kinds; in-app only. |
 | Money: search and filters | planned | MoneySearch | v0.5 | 5.8. Readable entries only; the count and total of what is shown; duplicate an entry. |
+| Recovery: codes shown once, and Profile › Sign-in | planned | RecoveryCodes | v0.4 | 4.6 slices A and B. Ten codes at enrolment (print only, no Copy: proposed), Make new codes, how many are left, Sign out of all other devices, the yearly reminder; `recovery.md`. |
+| Recovery: using a code at sign-in | planned | RecoveryUseCode | v0.4 | 4.6 slice A. "Use a recovery code" under the six-digit prompt, attempts remaining, the pause after five wrong. |
+| Recovery: the owner is told, and can help a member sign in again | planned | RecoveryOwner | v0.4 | 4.6 slice C. The notice on Overview, "Help <name> sign in again" (owner only), and redeeming the code from the sign-in screen. |
 
 ## Departures
 
