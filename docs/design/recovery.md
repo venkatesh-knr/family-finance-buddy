@@ -271,6 +271,22 @@ applied by an assistant.
 5. **No expiry, and a reminder.** Codes do not expire; Profile asks, after a year, whether to regenerate them.
 6. **"I have kept these" is a tick on the screen.** As drawn.
 
+## Added by the boards (11 December 2026), proposed
+
+The three recovery boards (`RecoveryCodes`, `RecoveryUseCode`, `RecoveryOwner`, in `SampleDoc/Boards_proposed_2026-12-11/`)
+were drawn from this document and made two choices it had not made. Both are `proposed`, in the way a Departure is: a
+build follows them only once the owner has said so, and the owner may reverse either.
+
+1. **Print only, no Copy.** The screen that shows the ten codes offers Print and no Copy button, because a copied code
+   lands in a clipboard history and a printed one does not. (Decision 1 said "on paper"; this is what that means on screen.)
+2. **Leaving the codes screen without ticking "I have kept these" retires those ten,** and a new set is shown at the next
+   sign-in. Done stays off until the tick is made (Decision 6). Without this, a person could close the screen having
+   saved nothing and be left holding codes that were never shown a second time and that they do not have.
+
+Two more things on the boards are consequences of the rules above and add no rule: the owner is asked for a fresh
+authenticator code before a recovery invitation is made, as for making new codes; and the reminder after a year can be
+dismissed by the person it is for.
+
 ## Not in scope
 
 - Passkeys, which are an alternative to the whole problem and a separate piece of work (build-plan, phase
