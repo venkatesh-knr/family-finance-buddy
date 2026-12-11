@@ -673,7 +673,7 @@ Older:
 The owner's answers on the boards BrokerImportChoose to BrokerImportConfirm in `docs/design/vibrant-canvas.html`:
 
 - **A refused stock is refused whole** (above).
-- **No authenticator code is asked for on import, for now.** Whether an import needs a fresh code, as an export does, is deferred (`docs/later.md`). The import relies on the second factor the session already has.
+- **No authenticator code is asked for on import, for now.** Whether an import needs a fresh code, as an export does, is deferred (`docs/later.md`). The import relies on the second factor the session already has. *Superseded on 11 December 2026: the maintainer scheduled it for v0.4.0, and the broker import now asks for a fresh code on its last step, checked before anything is written, in the statement import’s words. The board draws no field, so the difference is a `proposed` Departure in `docs/design/conformance.md`.*
 - **The wording follows the moment.** A preview says what *will* happen (*Nothing for INFY will be written.*); the result says what *did* (*Nothing for INFY was written.*). The same holds for every refusal and count.
 - **A stated quantity that is not written says why, in one of two words:** *Already in*, when the same figure for the same day is already stated, and *Older, not written*, when a later figure is already stated (the supersede rule above). The summary counts them apart: *3 are already in and 1 is older than what you have, so those are not written.*
 - **A refusal and a row to check carry the notice mark and a word** (`docs/design/icons.md` section 8): the filled coral mark and *Refused.* for what is not written; the brass ring and *Check:* for what is written with a note. A neutral note keeps the caveat marker.

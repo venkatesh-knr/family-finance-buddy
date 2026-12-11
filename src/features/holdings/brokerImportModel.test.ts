@@ -4,7 +4,7 @@ import type { ReadSheet } from '../../domain/export/workbook.ts';
 import { readBrokerWorkbook } from '../../domain/broker/read.ts';
 import type { HeldRecord } from '../../domain/broker/preview.ts';
 import { parseQuantity } from '../../lib/quantity.ts';
-import { buildPreview, leftOutSentence, specsFor, type ChosenFile } from './brokerImportModel.ts';
+import { buildPreview, canImport, CODE_PROBLEM, codeProblem, isSixDigitCode, leftOutSentence, specsFor, type ChosenFile } from './brokerImportModel.ts';
 
 /** The broker import's preview, from files that were read and what the household already has (docs/decisions.md, "The broker import boards", 28 November 2026). Invented sheets. */
 
@@ -231,5 +231,30 @@ describe('leftOutSentence — what is said of the files that cannot be used, and
   it('says nothing can be imported where every file is left out, and what to choose where one was a tax summary', () => {
     expect(leftOutSentence([taxFile('tax-pnl.xlsx')])).toBe('Nothing here can be imported. Choose the tradewise exits or the trades file from the same broker.');
     expect(leftOutSentence([unknownFile('bank.xlsx')])).toBe('Nothing here can be imported.');
+  });
+});
+
+describe('the fresh authenticator code before Import, as ImportStatement asks it', () => {
+  it('takes six digits, and ignores spaces around them', () => {
+    expect(isSixDigitCode('123456')).toBe(true);
+    expect(isSixDigitCode('  123456 ')).toBe(true);
+  });
+
+  it('refuses anything else: too short, too long, letters, a space inside, nothing', () => {
+    for (const code of ['', '12345', '1234567', '12345a', '123 456', 'abcdef', '１２３４５６']) expect(isSixDigitCode(code), JSON.stringify(code)).toBe(false);
+  });
+
+  it('says the same sentence ImportStatement does, and nothing for a code of the right shape', () => {
+    expect(CODE_PROBLEM).toBe('Enter the six-digit code from your authenticator app.');
+    expect(codeProblem('12345')).toBe(CODE_PROBLEM);
+    expect(codeProblem('123456')).toBeNull();
+  });
+
+  it('offers Import only with work to write, nothing being written, and a code of the right shape', () => {
+    expect(canImport({ hasWork: true, busy: false, code: '123456' })).toBe(true);
+    expect(canImport({ hasWork: true, busy: false, code: '' })).toBe(false);
+    expect(canImport({ hasWork: true, busy: false, code: '12345' })).toBe(false);
+    expect(canImport({ hasWork: false, busy: false, code: '123456' })).toBe(false);
+    expect(canImport({ hasWork: true, busy: true, code: '123456' })).toBe(false);
   });
 });

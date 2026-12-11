@@ -158,6 +158,21 @@ export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<str
   };
 }
 
+/**
+ * The fresh authenticator code an import asks for before it writes (docs/later.md, "A fresh authenticator code before an import"; ImportStatement asks the same, in the same words). An import writes
+ * to the household's record, so the second factor the session already has is not enough: the code is presented again, and checked, before anything is written.
+ */
+export const CODE_PROBLEM = 'Enter the six-digit code from your authenticator app.';
+
+/** Whether what was typed is a six-digit code (surrounding spaces ignored). Only the shape: whether it is the right code is the server's to say. */
+export const isSixDigitCode = (code: string): boolean => /^\d{6}$/.test(code.trim());
+
+/** What to say under the code field before the code is checked: nothing for a six-digit code, the sentence for anything else. */
+export const codeProblem = (code: string): string | null => (isSixDigitCode(code) ? null : CODE_PROBLEM);
+
+/** Whether Import can be pressed: there is something to write, nothing is already being written, and the code has the shape of one. */
+export const canImport = (state: { readonly hasWork: boolean; readonly busy: boolean; readonly code: string }): boolean => state.hasWork && !state.busy && isSixDigitCode(state.code);
+
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /** What is said under the list of chosen files about those that cannot be used: which are left out, and that the rest go ahead; or that nothing can be imported. Null where every file reads. */
