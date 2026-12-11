@@ -213,6 +213,7 @@ Only the maintainer, and never a session on either side:
   app that reads its columns is deployed.
 - **Enter a password or an authenticator code.** Sign-in is the maintainer's.
 - **Change repository settings** (branch protection, Pages, variables) unasked.
+- **Switch on two repository settings, under Settings, Code security.** Both are the maintainer's, because they are account settings and not files, and neither is on until they turn it on: **secret scanning with push protection** (it stops a push that contains a credential, and this repository is public), and **private vulnerability reporting** (it is what SECURITY.md tells a reporter to use, so until it is on, that file points at a button that is not there). Dependabot's weekly updates need no setting: they read .github/dependabot.yml.
 - **Remove anything from the live database**, including the second demo household.
 
 ---
