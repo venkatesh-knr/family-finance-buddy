@@ -8,8 +8,8 @@
 # The target is a database that has had every migration applied and holds nothing of its own: a local stack
 # for the drill, or a new Supabase project in a real recovery. Migrations seed some reference rows, so the
 # public tables are emptied first, then the dump is loaded with triggers off (so the audit trigger writes
-# nothing about a restore, and foreign keys do not have to be satisfied in load order). Loading with triggers
-# off needs a superuser, which is why this takes the owner's URL and not backup_reader's.
+# nothing about a restore, and foreign keys do not have to be satisfied in load order). Switching triggers off
+# needs the owner's role, which is why this takes the owner's URL and not backup_reader's.
 #
 # It will empty the public tables of whatever database it is pointed at. It refuses a URL that is not local
 # unless I_AM_RESTORING_INTO=<host> names that host, so a copy-and-paste cannot empty the live project.
@@ -47,5 +47,7 @@ end
 $empty$;
 SQL
 
-pg_restore --dbname "${URL}" --data-only --disable-triggers --no-owner --exit-on-error --single-transaction "${DUMP}"
+# Triggers are switched off for this connection with session_replication_role, not with pg_restore --disable-triggers:
+# that option alters each table's system triggers, which even the project's postgres role is not allowed to do.
+PGOPTIONS='-c session_replication_role=replica' pg_restore --dbname "${URL}" --data-only --no-owner --exit-on-error --single-transaction "${DUMP}"
 echo "Restored."
