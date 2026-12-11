@@ -1,0 +1,111 @@
+name: backup
+
+# The nightly backup of the household's data (docs/runbook-restore.md; docs/roadmap.md slice 4.5).
+#
+# pg_dump as the read-only backup_reader role, encrypted with age to the OWNER'S PUBLIC KEY, stored as a release
+# asset in a private repository for 30 days. Nothing here can decrypt what it makes: the private key is the
+# owner's and is never a secret of this repository. The owner also keeps a monthly offline copy.
+#
+# Needs, set by the owner (Settings > Secrets and variables > Actions):
+#   secret    BACKUP_DATABASE_URL   backup_reader's connection string (the session pooler, port 5432, see the runbook)
+#   secret    BACKUP_REPO_TOKEN     a fine-grained token with Contents: read and write on the backup repository ONLY
+#   variable  BACKUP_REPO           the private repository, owner/name
+#   variable  BACKUP_AGE_PUBLIC_KEY the age public key (age1...). A public key is not a secret.
+#
+# These are used by this job and by restore-drill only. They are never used at build time, and the Supabase
+# secret key is not involved at all.
+#
+# 20:30 UTC is 02:00 in India. A run that cannot start, or fails, is a red run and an email: until the owner has
+# set the above, it fails on purpose, rather than pass having backed nothing up.
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    name: Dump, encrypt, store, prune
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Everything the backup needs has been set
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ vars.BACKUP_REPO }}
+          KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          missing=""
+          [ -n "$URL" ]   || missing="$missing secret:BACKUP_DATABASE_URL"
+          [ -n "$TOKEN" ] || missing="$missing secret:BACKUP_REPO_TOKEN"
+          [ -n "$REPO" ]  || missing="$missing variable:BACKUP_REPO"
+          [ -n "$KEY" ]   || missing="$missing variable:BACKUP_AGE_PUBLIC_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::The backup is not set up. Missing:$missing (docs/runbook-restore.md, 'Setting it up')."
+            exit 1
+          fi
+          case "$KEY" in
+            age1*) ;;
+            *) echo "::error::BACKUP_AGE_PUBLIC_KEY must be an age public key beginning age1. Never put the private key (AGE-SECRET-KEY-...) here."; exit 1 ;;
+          esac
+
+      # The server is PostgreSQL 17; a dump needs a client of the same major version or newer.
+      - name: Install the PostgreSQL 17 client and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17 age
+
+      - name: Dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: bash scripts/backup-dump.sh "$BACKUP_DATABASE_URL" "$RUNNER_TEMP/famfinast.dump"
+
+      - name: Encrypt to the owner's public key, and remove the plaintext
+        env:
+          KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          age -r "$KEY" -o "$RUNNER_TEMP/famfinast-$stamp.dump.age" "$RUNNER_TEMP/famfinast.dump"
+          shred -u "$RUNNER_TEMP/famfinast.dump" || rm -f "$RUNNER_TEMP/famfinast.dump"
+          head -c 21 "$RUNNER_TEMP/famfinast-$stamp.dump.age" | grep -q '^age-encryption.org/v1' \
+            || { echo "::error::The file is not an age file."; exit 1; }
+          ls -l "$RUNNER_TEMP/famfinast-$stamp.dump.age"
+
+      # A release asset, not a commit: a deleted release is gone, where a deleted file stays in history for good,
+      # and retention here would otherwise be a promise the repository could not keep.
+      - name: Store it in the private repository
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          gh release create "backup-$STAMP" "$RUNNER_TEMP/famfinast-$STAMP.dump.age" \
+            --repo "$REPO" --title "backup $STAMP" \
+            --notes "An age-encrypted pg_dump of the public schema, data only. Restore: docs/runbook-restore.md in family-finance-buddy."
+
+      # Only after the new one is stored, and never the newest seven whatever their age, so a run of failures cannot
+      # prune the repository down to nothing.
+      - name: Prune what is older than 30 days
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          cutoff="$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          gh release list --repo "$REPO" --limit 400 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[7:] | .[] | select(.createdAt < "'"$cutoff"'") | .tagName' \
+            | while read -r tag; do
+                [ -n "$tag" ] || continue
+                echo "Deleting $tag"
+                gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag
+              done

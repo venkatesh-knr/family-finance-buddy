@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { latestValuationPerHolding } from '../../domain/networth.ts';
 import type { Money } from '../../lib/money.ts';
 import { canPlan, setCoverDependencyYears } from '../../repo/planning.ts';
-import { Problem } from '../../ui/primitives.tsx';
+import { Loading, Problem } from '../../ui/primitives.tsx';
 import { usePlan } from '../plan/usePlan.ts';
 import { useOverviewData } from '../overview/useOverviewData.ts';
 import { CoverGapCard } from './CoverGapCard.tsx';
@@ -57,7 +57,7 @@ export function InsuranceScreen({ privacy, householdId }: { privacy: boolean; ho
   // Only before there is anything to show. A save reloads in the background and swaps the figures in place:
   // unmounting every row and the open editor on each edit threw away the focus a person had just moved.
   if ((plan.loading && plan.listing === null) || (data.loading && data.listing === null)) {
-    return <p className="note px-4.5 py-4.5">Loading…</p>;
+    return <Loading className="px-4.5 py-4.5" />;
   }
   if (plan.noHousehold || data.noHousehold) return null;
   if (plan.problem !== null || data.problem !== null || listing === null || facts === null) {

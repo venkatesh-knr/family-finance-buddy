@@ -3,7 +3,7 @@ import { ScopeSwitch, useScope } from '../../app/scope.tsx';
 import { hashFor } from '../../app/route.ts';
 import { calendarEvents, defaultWindow, type CalendarEvent } from '../../domain/calendar.ts';
 import { addDays, formatShortDate } from '../../lib/dates.ts';
-import { Problem } from '../../ui/primitives.tsx';
+import { Loading, Problem } from '../../ui/primitives.tsx';
 import { agenda, filterLine, inScope, KIND_FILTERS, monthsText, nothingDue, weekdayName, type KindFilter } from './calendarView.ts';
 import { EventRow } from './EventRow.tsx';
 import { ALL_SOURCES, useCalendar } from './useCalendar.ts';
@@ -63,7 +63,7 @@ export function CalendarScreen({ privacy, householdId }: { privacy: boolean; hou
   const nextFirst = addDays(span.to, 1);
 
   if (householdId === null || data.loading) {
-    return <p className="note px-4.5 py-4.5">Loading…</p>;
+    return <Loading className="px-4.5 py-4.5" />;
   }
 
   // No dated record anywhere in the household, in either scope: a household with records and a member with none of their own is not this.

@@ -1,0 +1,130 @@
+name: restore-drill
+
+# A restore, rehearsed (docs/runbook-restore.md; docs/roadmap.md slice 4.5). A backup nobody has restored is a hope.
+#
+# Once a month, and on demand: start a local Supabase stack (every migration applied), dump the live database as
+# backup_reader, empty and restore it into the stack, check that every table came back with the rows it had, and run
+# the whole pgTAP suite on the restored copy. Green means the dump is complete, loads into the schema in git, and the
+# policies still deny on real rows.
+#
+# It also checks that the newest stored backup is an age file of a believable size. It cannot decrypt it: the private
+# key is the owner's and is not here. The owner decrypts and restores one stored copy by hand each month
+# (the runbook, "The monthly manual restore").
+#
+# On a pull request that touches the backup scripts this runs against a seeded local stack instead of the live
+# database, so the mechanism is proved before anything is merged and no secret is needed to prove it.
+
+on:
+  schedule:
+    - cron: '0 21 3 * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/backup-*'
+      - 'scripts/lib/backup-*'
+      - '.github/workflows/restore-drill.yml'
+      - '.github/workflows/backup.yml'
+      - 'supabase/migrations/20261211120000_backup_reader.sql'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    name: Restore into a local stack, compare, run the policy suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LOCAL_SUPERUSER_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - name: Install the PostgreSQL 17 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+
+      - name: Set up the Supabase CLI
+        uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
+        with:
+          version: 2.122.0
+
+      - name: Start a local stack, applying every migration
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector; then
+              exit 0
+            fi
+            echo "::warning::supabase start failed (attempt $attempt of 5)"
+            [ "$attempt" -lt 5 ] || exit 1
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            sleep $((attempt * 45))
+          done
+
+      - name: Which source
+        id: source
+        env:
+          LIVE: ${{ secrets.BACKUP_DATABASE_URL }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ] && [ -n "$LIVE" ]; then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+            echo "Source: the live database, read as backup_reader."
+          else
+            echo "live=false" >> "$GITHUB_OUTPUT"
+            echo "Source: a seeded local stack (no live secret, or a pull request)."
+            if [ "$EVENT" != "pull_request" ]; then
+              echo "::warning::BACKUP_DATABASE_URL is not set, so this rehearsed the mechanism and not the live data."
+            fi
+          fi
+
+      # The local source: the demo household, loaded as the deploy workflow loads it, read through the real role.
+      - name: Seed the local source
+        if: steps.source.outputs.live == 'false'
+        run: |
+          SEED_USER_ID=abababab-0000-4000-8000-00000000f001 bash scripts/check-demo-seed.sh
+          psql "$LOCAL_SUPERUSER_URL" -v ON_ERROR_STOP=1 -q -c "alter role backup_reader with password 'drill-only'"
+
+      - name: Rehearse the restore (local source)
+        if: steps.source.outputs.live == 'false'
+        run: bash scripts/backup-drill.sh "postgresql://backup_reader:drill-only@127.0.0.1:54322/postgres" "$LOCAL_SUPERUSER_URL" "$RUNNER_TEMP"
+
+      - name: Rehearse the restore (the live database)
+        if: steps.source.outputs.live == 'true'
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: bash scripts/backup-drill.sh "$BACKUP_DATABASE_URL" "$LOCAL_SUPERUSER_URL" "$RUNNER_TEMP"
+
+      - name: The policy suite on the restored copy
+        run: supabase test db
+
+      - name: The newest stored backup is an age file of a believable size
+        if: steps.source.outputs.live == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          [ -n "$GH_TOKEN" ] && [ -n "$REPO" ] || { echo "::error::BACKUP_REPO_TOKEN and BACKUP_REPO are needed to check the stored copy."; exit 1; }
+          tag="$(gh release list --repo "$REPO" --limit 1 --json tagName --jq '.[0].tagName')"
+          [ -n "$tag" ] || { echo "::error::No backup has been stored yet."; exit 1; }
+          gh release download "$tag" --repo "$REPO" --dir "$RUNNER_TEMP/stored" --pattern '*.age'
+          f="$(ls "$RUNNER_TEMP"/stored/*.age | head -n 1)"
+          head -c 21 "$f" | grep -q '^age-encryption.org/v1' || { echo "::error::$tag is not an age file."; exit 1; }
+          stored="$(wc -c < "$f")"; fresh="$(wc -c < "$RUNNER_TEMP/drill.dump")"
+          echo "Newest stored backup: $tag, $stored bytes. A fresh dump today: $fresh bytes."
+          # Encrypted and compressed it is about the size of the dump; under half of it means something was left out.
+          [ "$stored" -ge $((fresh / 2)) ] || { echo "::error::The stored backup is under half the size of a fresh dump."; exit 1; }
+
+      - name: Stop the stack
+        if: always()
+        run: supabase stop --no-backup

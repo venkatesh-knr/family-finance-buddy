@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useScope } from '../../app/scope.tsx';
 import { hashFor } from '../../app/route.ts';
 import { calendarEvents, defaultWindow } from '../../domain/calendar.ts';
-import { Problem } from '../../ui/primitives.tsx';
+import { Loading, Problem } from '../../ui/primitives.tsx';
 import { comingUp, inScope, nothingDue } from './calendarView.ts';
 import { EventRow } from './EventRow.tsx';
 import { useCalendar } from './useCalendar.ts';
@@ -32,7 +32,7 @@ export function ComingUp({ privacy, householdId }: { privacy: boolean; household
     return (
       <section className="card coming-up" aria-label="Coming up">
         <h2 className="coming-title">Coming up</h2>
-        <p className="note">Loading…</p>
+        <Loading />
       </section>
     );
   }

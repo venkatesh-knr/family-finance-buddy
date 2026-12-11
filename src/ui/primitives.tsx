@@ -938,6 +938,19 @@ export function Qualifier({ word, children }: { word: string; children: ReactNod
 }
 
 /**
+ * Something is being read. A status, not just a paragraph: a screen reader is told that the page is waiting, and
+ * what arrives in its place is read out as the page, where a plain note would have been silent and left a person
+ * on an empty screen wondering. (docs/design/states-checklist.md, gap L1.) Pass the spacing the screen already gave it.
+ */
+export function Loading({ className = '' }: { className?: string }) {
+  return (
+    <p role="status" className={className === '' ? 'note' : `note ${className}`}>
+      Loading…
+    </p>
+  );
+}
+
+/**
  * An error worth reading. Carries a word as well as a hue — nothing in this app
  * means anything by colour alone.
  */

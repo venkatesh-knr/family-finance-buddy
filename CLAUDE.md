@@ -20,7 +20,9 @@ mobile. There is no server of our own and none planned.
 **Read `docs/blueprint.md` before proposing any design change.** It is the full 20-section
 specification. `docs/tokens.md` is the design system. `docs/build-plan.md` gives the staged
 order of work and the gate each stage must pass — check it before starting something, so
-later-phase work doesn't get pulled forward ahead of its foundation. All three are
+later-phase work doesn't get pulled forward ahead of its foundation. `docs/roadmap.md` is the
+agreed plan after v0.3.0 (v0.4 to v0.7, each release with its gate): read it before starting a
+slice, and do not start a release the maintainer has not said to start. All four are
 authoritative; if something here conflicts with them, ask rather than choosing.
 
 **Read `docs/handoff.md` at the start of every session.** The work is done from the local machine or

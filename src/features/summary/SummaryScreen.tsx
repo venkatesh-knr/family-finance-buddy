@@ -25,7 +25,7 @@ import { formatMoney } from '../../lib/money.ts';
 import { householdAssets, householdSpending } from '../../repo/summary.ts';
 import { AssetTile } from '../../ui/AssetTile.tsx';
 import { kindLabel } from '../../ui/labels.ts';
-import { Card, Caveat, Problem } from '../../ui/primitives.tsx';
+import { Card, Caveat, Loading, Problem } from '../../ui/primitives.tsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -88,7 +88,7 @@ export function SummaryScreen({
     };
   }, [householdId, month]);
 
-  if (householdId === null) return <p className="note px-4.5 py-4.5">Loading…</p>;
+  if (householdId === null) return <Loading className="px-4.5 py-4.5" />;
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -116,7 +116,7 @@ export function SummaryScreen({
         {spendingProblem !== null ? (
           <Problem>{spendingProblem}</Problem>
         ) : spending === null ? (
-          <p className="note">Loading…</p>
+          <Loading />
         ) : spending.length === 0 ? (
           <p className="note">Nothing shared was spent in {monthName(month)}.</p>
         ) : (
@@ -164,7 +164,7 @@ export function SummaryScreen({
         {assetsProblem !== null ? (
           <Problem>{assetsProblem}</Problem>
         ) : assets === null ? (
-          <p className="note">Loading…</p>
+          <Loading />
         ) : assets.length === 0 ? (
           <p className="note">Nothing shared has been valued yet.</p>
         ) : (

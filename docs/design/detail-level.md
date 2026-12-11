@@ -12,7 +12,7 @@ before they have used the app, doubles the screen inventory and the capture
 suite permanently, and leaves two products for one maintainer to keep in step.
 The one that gets less attention rots, and whichever it is, somebody is using it.
 
-**A per-viewer display preference instead.**
+**A per-viewer display preference instead.** On screen it is called **Simple | Detailed**: `essential` is shown as **Simple** and `full` as **Detailed**. The stored values and every invariant below keep their names. (The owner accepted the view on 11 December 2026, for v0.5 of `docs/roadmap.md`.)
 
 ```
 user_account.detail_level = essential | full      -- default: essential
@@ -159,7 +159,7 @@ It costs nothing extra, it is better design regardless of whether anyone changes
 a setting, and it means nobody has to classify themselves to get what they want.
 
 Build that, live with it, and see whether the toggle is still wanted. It may
-not be. If it is, DL-I1 to DL-I5 are what make it cheap.
+not be. If it is, DL-I1 to DL-I5 are what make it cheap. *(11 December 2026: the owner wants the toggle, and it is built in v0.5.)*
 
 **The capture rule is the urgent half.** Entry forms should show required fields
 with the rest behind a "more details" fold, and the columns should exist, from
@@ -194,7 +194,10 @@ time — display-only changes retrofit perfectly.
 
 - Per-screen overrides. One axis. A viewer who wants depth on Holdings and
   brevity on Overview is asking for progressive disclosure, which §5 gives them
-  without a setting.
+  without a setting. **One shortcut is allowed (11 December 2026):** a Simple | Detailed control at the
+  top of the Holdings list that flips *the same* per-person setting, so the choice is made where it
+  matters most. It is a second way to reach the one setting and not a setting of its own: flipping it
+  changes Settings › Display, and every other screen follows.
 - Feature flags per calculation ("show XIRR", "track tax lots"). These are a
   different and heavier mechanism; if they ever arrive they are independent of
   this one, and `detail_level` must not be repurposed as their container.
