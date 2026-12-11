@@ -3,9 +3,9 @@
 <!-- invariant-prefix: RC -->
 
 What happens when a person can no longer sign in, and what the app must offer so that a lost phone does
-not become a lost household record. This is slice 4.6 of `docs/roadmap.md`. **It is a design only: no
-code, no migration, no board, and nothing here is built until the owner approves it.** Boards come from
-Cowork after the document is agreed. Open questions are collected at the end, with a recommendation each.
+not become a lost household record. This is slice 4.6 of `docs/roadmap.md`. **The owner answered its six
+questions on 11 December 2026 (see Decisions, at the end). It is still design only: no code, no migration and
+no board, and nothing is built until the owner says to start a slice.** Boards come from Cowork.
 
 It builds on blueprint §20 layer 10 ("Plan for being locked out"): one-time recovery codes kept on
 paper, a second person with owner rights, and a lost-device path in which someone else revokes a session
@@ -26,8 +26,8 @@ worst thing the app could do to the family. The v0.4 gate requires "recovery cod
 | Situation | What the person has | What gets them back in |
 |---|---|---|
 | **A. Lost or replaced phone** | Password, a recovery code | A recovery code in place of the six-digit code, to enrol a new authenticator. |
-| **B. Forgotten password, authenticator still works** | The authenticator, possibly an email inbox | Not covered by this document: Supabase's own password reset by email, which the project does not use today. See open question 4. |
-| **C. Both gone, no code kept** | Nothing | Another owner or partner issues a recovery invitation. |
+| **B. Forgotten password, authenticator still works** | The authenticator, possibly an email inbox | Supabase's password reset by email (**slice D**, decided in principle). It resets the password and nothing else: the authenticator is still asked for. |
+| **C. Both gone, no code kept** | Nothing | An owner issues a recovery invitation. |
 
 A is the common case and recovery codes are the whole answer to it. C is the case the paper codes were
 meant to prevent, and exists because paper gets lost. B is listed so it is not mistaken for either.
@@ -124,8 +124,7 @@ Using a recovery code is the quietest way into someone's account that exists, so
   was used for <name> on <date>." The notice cannot be dismissed by the person it is about alone; an owner
   dismisses it, or it lapses after seven days.
 - No email, per the roadmap's rule that notifications stay in-app until the phone app, and never with an
-  amount. (An email on use is the obvious defence against theft of the paper; it is noted in open question
-  3.)
+  amount. (An email on use is the obvious defence against theft of the paper; it is Decision 3, which provides for it and builds nothing.)
 
 ## Sign out of all other devices
 
@@ -137,7 +136,7 @@ signed in", and it should also be offered, in words, straight after a recovery c
 It needs no table and no function of our own. A session list (which devices, when) is a later improvement
 that the auth service does not expose to a browser; this does not wait for it.
 
-## A partner able to re-issue an invite
+## An owner able to re-issue an invite
 
 This is the part of layer 10 that is harder than it reads, so it is written out.
 
@@ -147,7 +146,7 @@ cannot reach it. So "re-issue an invite" cannot mean the invite flow as it stand
 
 ### The proposal
 
-An owner or a partner can start **"Help <name> sign in again"** on the Members list. It creates a
+An **owner** can start **"Help <name> sign in again"** on the Members list. It creates a
 **recovery invitation** for that member: a single-use, expiring (**24 hours**, not the invite's seven
 days) code, bound to that member's account, shown once to the person who created it, who hands it to the
 member by whatever means they trust (in person, by phone). Redeeming it, through a new edge function
@@ -181,7 +180,7 @@ What the design does about it, and what it cannot:
 - **The member's data is not changed by it.** Their rows, private or not, stay theirs; only the credentials
   move. Whoever redeems the invitation does read them, which is the cost of the path.
 
-Whether the household accepts that cost is the owner's decision (open question 2). The alternative with no
+The owner accepted that cost on 11 December 2026, on condition that it is owner only. The alternative with no
 such risk is to have **no re-issue path**, so that situation C is "the member loses access and a new
 account is invited"; the old account's rows stay attributed to the old member, which is correct
 bookkeeping and an unwelcome outcome for the person.
@@ -209,7 +208,7 @@ function in front of it.
 **RC-I7 — The secret key lives only in the two edge functions' environment,** and neither takes an account
 identifier from the caller.
 
-**RC-I8 — A recovery invitation is single-use, bound to one account, and expires in 24 hours,** and is
+**RC-I8 — A recovery invitation is single-use, bound to one account, issued only by an owner, and expires in 24 hours,** and is
 never offered for an account that has signed in within the last 24 hours or for the household's last
 owner.
 
@@ -218,44 +217,59 @@ changes, and the audit says which credentials moved.
 
 **RC-I10 — A recovery notice is not dismissible by the person it concerns alone.**
 
+**RC-I11 — A reset by email replaces the password and nothing else.** The session it makes is at the first level and reads
+nothing until the authenticator is verified; it never removes a factor, and it never confirms whether an address has an
+account.
+
+**RC-I12 — Every recovery event is an audit row with a stable name and no figure,** and the in-app notice is made from that
+row. An email, when one is added, reads the same row and nothing else.
+
 ## What it needs, and in what order
 
 1. **This document, approved.**
 2. **Boards from Cowork:** the codes-shown-once screen at enrolment, Profile › Sign-in (codes left,
    regenerate, sign out of other devices), the "Use a recovery code" step at the sign-in prompt, the notice
-   on Overview, and (if open question 2 is yes) "Help <name> sign in again" on Members.
+   on Overview, and "Help <name> sign in again" on Members.
 3. **Slice A, recovery codes** (the bulk): the migration with `recovery_code`, the definer functions and the
    pgTAP file; `recover-sign-in`; the repository functions; the enrolment, Profile and sign-in screens.
    Tests first for the generation, the single use and the rate limit. The e2e suite's saved sign-in must
    not be disturbed: recovery is tested on a throwaway account, never the maintainer's.
 4. **Slice B, sign out of other devices:** one repository call and one control; independent of A.
-5. **Slice C, the recovery invitation,** only if the owner chooses it.
+5. **Slice C, the recovery invitation** (owner only; decided yes).
+6. **Slice D, password reset by email,** after A: the "Forgot your password?" link, the reset screen, and the project's
+   email settings (see Decisions, 4). The only slice that needs a third party, and the last.
 
-A and C each need **a migration applied by the maintainer** and **an edge function deployed by the
+A, C and D each need **a migration applied by the maintainer** and **an edge function deployed by the
 maintainer** (`supabase functions deploy`, with the secret already set for `accept-invite`). Neither is
 applied by an assistant.
 
-## Open questions, for the owner
+## Decisions (the owner, 11 December 2026)
 
-1. **Is "ten codes, once, on paper" right?** Ten is the common choice; fewer is easier to keep and means
-   regenerating sooner. *Recommendation: ten.*
-2. **Should a partner or owner be able to issue a recovery invitation at all** (slice C), given that it is
-   a takeover path that is detectable and not preventable? *Recommendation: yes, owner only (not partner),
-   offered only for a member inactive for 24 hours, with the notice and a second owner encouraged.* The
-   roadmap's default says "a partner able to re-issue an invite"; this narrows it to owner, because a
-   partner is not otherwise able to administer other members. Say if you want it to stay partner.
-3. **Should a recovery code, once used, also send an email** ("a recovery code was used for your
-   account", no figures)? It is the best defence against stolen paper, and the project sends no mail
-   today, so it would be the first. *Recommendation: not now; the in-app notice and the audit row, and
-   revisit with the phone app's notifications.*
-4. **Situation B (forgotten password, authenticator works).** Supabase offers a reset by email link.
-   Using it means turning on the email flow and its templates, and treating the mailbox as a recovery
-   factor, which blueprint layer 4 allows "only in recovery". *Recommendation: not in this release; a person
-   in situation B can ask an owner for a recovery invitation, which also resets the password.*
-5. **How long do the codes last?** They do not expire; paper does not. *Recommendation: no expiry, and a
-   reminder in Profile after a year to regenerate.*
-6. **Where is "I have kept these" enforced?** Only the tick on the screen; the app cannot know. A person who
-   skips it has one fewer safeguard and is told so in Profile ("no codes left"). *Recommendation: as drawn.*
+1. **Ten codes, once, on paper.** As drawn.
+2. **Yes to the recovery invitation, owner only,** not partner, and only for a member inactive for 24 hours. As recommended.
+3. **Email on use of a code: later, with provision made now.** Nothing is sent in v0.4. The provision is RC-I12: every use
+   of a code and every recovery invitation writes an audit row with a stable event name and no figure, and the in-app
+   notice is built from that row. A sender added later reads the same row, so it needs no new table and no change to
+   these slices. The first email the project sends is a decision of its own (a provider, and what it may say: never an
+   amount).
+4. **Reset by email: yes in principle, as slice D, turned on only after the check below.** The owner asked for it to be
+   turned on if there is no risk. The assessment, so the decision can be revisited:
+   - *It cannot replace the second factor.* A reset session is at the first level, and every policy requires the second, so
+     whoever controls the mailbox can choose a new password and still reads nothing without the authenticator or a
+     recovery code. This is the reason it is acceptable at all, and it is what the check must prove (RC-I11).
+   - *It makes the mailbox a recovery factor for the password.* Blueprint layer 4 allows exactly that, "only in recovery".
+     The risk that remains is a mailbox taken over together with a lost authenticator and a lost recovery code, which is
+     the case the recovery invitation covers with an audit trail.
+   - *It needs a sender.* Supabase's built-in mail is rate-limited and delivers only to the project team's own addresses,
+     so a household would need a custom SMTP provider: a third party that learns each member's address and the time they
+     asked for a reset. That is the real cost, and it is the first such dependency. It is why this is the last slice.
+   - *It needs code,* not only a switch: a "Forgot your password?" link, a reset screen, the redirect address allowed in
+     the project's auth settings, and the same wording whether or not the address has an account.
+   - **Nothing is turned on by this document.** Before it is, the check is a throwaway account: ask for a reset, follow the
+     link, and confirm that the session reads nothing until the authenticator is entered. If it reads anything, the answer
+     is no.
+5. **No expiry, and a reminder.** Codes do not expire; Profile asks, after a year, whether to regenerate them.
+6. **"I have kept these" is a tick on the screen.** As drawn.
 
 ## Not in scope
 
