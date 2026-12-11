@@ -34,10 +34,7 @@ or **not yet**.
 These are not enhancements; they are holes. **The first is a real risk, not a
 perception issue.**
 
-1. **No database backups.** Only `deploy.yml` exists; the nightly encrypted
-   backup workflow in blueprint §15 was never built, and the free tier includes
-   no backups. Today the live database is the only copy of the household's
-   history.
+1. ~~No database backups.~~ **Built in v0.4.0 (slice 4.5), waiting on the owner to set it up.** `backup.yml` dumps nightly as a read-only role, encrypts to the owner's public key and keeps 30 days in a private repository; `restore-drill.yml` rehearses a restore monthly and runs the policy suite on the restored copy; `docs/runbook-restore.md` says how to set it up and how to recover. Until the owner has applied the migration and set four repository settings, the live database is still the only copy.
 2. ~~No Content-Security-Policy.~~ **A policy was already built into the page, but loosely; tightened in v0.4.0.** It allows the page itself and the Supabase project and nothing else, with no inline script or style and no eval, and it is asserted by a test that reads the built page (`docs/decisions.md`, 11 December 2026).
 3. ~~Fonts load from Google at runtime.~~ **Built in v0.4.0.** The three families are self-hosted, so opening the app makes no request to a third party.
 4. ~~No `SECURITY.md`~~ **Built in v0.4.0.** `SECURITY.md` says how to report privately (GitHub's private vulnerability reporting, so there is no email address to keep), what is in scope, the response times aimed for, and what the app never stores. The reporting button needs a repository setting that only the maintainer can turn on (`docs/handoff.md`).
@@ -76,7 +73,7 @@ perception issue.**
 ### Protecting the data
 
 - **Backups** (gap 1): the nightly encrypted dump to storage the owner controls,
-  and a restore rehearsed at least once. Highest priority on this page.
+  and a restore rehearsed at least once. Highest priority on this page. *Built in v0.4.0 (4.5); see `docs/runbook-restore.md`.*
 - **Encrypt on the device what is never computed on** (blueprint §20): notes,
   payee names, uploaded documents. A household key wrapped per member. Design
   and test the recovery path first; encryption without recovery destroys more

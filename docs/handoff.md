@@ -214,6 +214,7 @@ Only the maintainer, and never a session on either side:
 - **Enter a password or an authenticator code.** Sign-in is the maintainer's.
 - **Change repository settings** (branch protection, Pages, variables) unasked.
 - **Switch on two repository settings, under Settings, Code security.** Both are the maintainer's, because they are account settings and not files, and neither is on until they turn it on: **secret scanning with push protection** (it stops a push that contains a credential, and this repository is public), and **private vulnerability reporting** (it is what SECURITY.md tells a reporter to use, so until it is on, that file points at a button that is not there). Dependabot's weekly updates need no setting: they read .github/dependabot.yml.
+- **Set up the backup** (`docs/runbook-restore.md`, "Setting it up"): give `backup_reader` its password, make the age key pair and keep the private half offline, create the private backups repository and its token, and set the two secrets and two variables the backup workflow names. A session never holds the private key, the password or the token.
 - **Remove anything from the live database**, including the second demo household.
 
 ---
