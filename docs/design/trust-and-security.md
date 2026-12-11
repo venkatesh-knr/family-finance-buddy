@@ -38,11 +38,8 @@ perception issue.**
    backup workflow in blueprint §15 was never built, and the free tier includes
    no backups. Today the live database is the only copy of the household's
    history.
-2. **No Content-Security-Policy.** Nothing limits which hosts the page may load
-   code from or send data to.
-3. **Fonts load from Google at runtime.** Every launch makes a request to a third
-   party, revealing the visitor's IP address, which quietly contradicts "nothing
-   phones home on launch".
+2. ~~No Content-Security-Policy.~~ **A policy was already built into the page, but loosely; tightened in v0.4.0.** It allows the page itself and the Supabase project and nothing else, with no inline script or style and no eval, and it is asserted by a test that reads the built page (`docs/decisions.md`, 11 December 2026).
+3. ~~Fonts load from Google at runtime.~~ **Built in v0.4.0.** The three families are self-hosted, so opening the app makes no request to a third party.
 4. **No `SECURITY.md`** with a disclosure address.
 5. **No dependency update or vulnerability alerts** (no Dependabot
    configuration).
@@ -52,8 +49,8 @@ perception issue.**
 ### Quick wins — hours each, highly visible
 
 - **Self-host the three font families.** No third-party request when the app
-  opens.
-- **A Content-Security-Policy as a `<meta>` tag.** GitHub Pages cannot send
+  opens. *Built in v0.4.0.*
+- **A Content-Security-Policy as a `<meta>` tag.** *Built in v0.4.0, except publishing the allow-list in the app (the "Where your data is" screen).* GitHub Pages cannot send
   headers, but a meta CSP covers `script-src`, `connect-src` and `img-src`:
   `'self'`, the Supabase project, and the price sources — nothing else. Two
   directives are header-only (`frame-ancestors`, reporting), so add a small
