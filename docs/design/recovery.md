@@ -290,6 +290,26 @@ Copy, which is what Decision 1's "on paper" means (a copied code lands in a clip
 fresh authenticator code before a recovery invitation is made, as for making new codes. The yearly reminder (Decision 5) can be
 dismissed by the person it is for.
 
+## Slice A, what is built and where it differs (22 December 2026), proposed
+
+The owner said to start slice A on 22 December 2026. The database part is `supabase/migrations/20261222120000_recovery_codes.sql` with
+`supabase/tests/recovery_code.test.sql` and `src/domain/recoveryCode.ts`; the edge function, the repository functions and the screens follow.
+Four places differ from the text above. Each is `proposed`: the owner may send it back.
+
+1. **The hash is bcrypt, not sha256.** A code is about fifty bits. Against an unsalted fast hash that is a few GPU-days for anybody holding a
+   copy of the table, and this project now makes a nightly dump of every table. Against bcrypt at cost 10 it is not. The cost is about a tenth of
+   a second per code checked, at most ten checks an attempt, behind the limit of five attempts.
+2. **`reset_demo_household` is not changed.** It deletes household rows and keeps the account, and the codes belong to the account, so a reset
+   does not touch them. Re-creating that function for a table it has no reason to clear would put a hundred lines at risk for nothing.
+3. **The export names neither table, not even as a count,** and lists them in `NOT_EXPORTED` with the reason: they are an account's
+   credentials and not the household's records.
+4. **A wrong code during a lock is refused and not written to the audit log.** The lock is, and so is every wrong code before it. One row per
+   attempt during the lock would let anybody holding a first-level token fill the log.
+
+Also decided in building it, and not a departure: a wrong code is returned as a word (`invalid`, `locked`) and never raised, because a raise rolls
+the transaction back and the count with it; and `retire_recovery_codes()` exists for the proposed choice above (leaving the codes screen without the
+tick retires the set), so a person with no live code is offered a new set at the next sign-in.
+
 ## Not in scope
 
 - Passkeys, which are an alternative to the whole problem and a separate piece of work (build-plan, phase
