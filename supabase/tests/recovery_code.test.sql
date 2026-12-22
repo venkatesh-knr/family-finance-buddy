@@ -182,7 +182,7 @@ reset role;
 
 select is(
   has_function_privilege('authenticated', 'public.spend_recovery_code(uuid, text)', 'execute'), false,
-  'RC-I7 — a client cannot spend a code: the function takes an account on trust and is for service_role'
+  'a client cannot spend a code (the secret key and the token are the edge function''s, tested with it): the function takes an account on trust and is for service_role'
 );
 
 select is(
@@ -221,7 +221,7 @@ select is(
 
 select is(
   public.spend_recovery_code('ce200000-0000-4000-8000-0000000000b1', (select code from _codes where gen = 1 and n = 2)), 'invalid',
-  'RC-I2 — a code is no use to another account'
+  'a code is no use to another account (the database''s half; the token decides the account in the edge function)'
 );
 
 select is(
@@ -343,7 +343,7 @@ select is(
 
 select is_empty(
   $q$ select a.id from public.audit_log a join _codes c on position(c.code in a.after::text) > 0 where a.entity in ('recovery_event', 'recovery_code') $q$,
-  'RC-I12 — no audit row holds a code'
+  'no audit row holds a code (half of the audit rule; the notice made from the rows is a later part)'
 );
 
 select is(
