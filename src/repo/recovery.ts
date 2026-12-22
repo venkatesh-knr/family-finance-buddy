@@ -1,0 +1,89 @@
+/**
+ * Recovery codes (docs/design/recovery.md, slice 4.6 A): the calls the screens make, and the only place that makes them.
+ *
+ * Four things. A person's own codes as rows without the hash (the column grant allows nothing else). Making a set and retiring what is left of one,
+ * both database functions that need the second factor in the session. And using a code, which is the edge function `recover-sign-in`: it is called with
+ * the session the person has (password only, the authenticator lost) and the code, and it names no account, because the session is what says whose
+ * authenticator is removed.
+ *
+ * A code is returned once, by `makeRecoveryCodes`, and is not kept anywhere by this layer.
+ */
+
+import type { RecoveryCodeRow } from '../domain/recoveryCode.ts';
+import { supabase } from './client.ts';
+
+/** What the table returns, by the names it has. Read by name, never `select *`: the hash is not grantable. */
+export interface RecoveryCodeRecord {
+  readonly id: unknown;
+  readonly created_at: unknown;
+  readonly used_at: unknown;
+  readonly retired_at: unknown;
+}
+
+/** A database row as the domain sees it; a row that is not a row is refused rather than guessed at. */
+export function recoveryRowFrom(record: RecoveryCodeRecord): RecoveryCodeRow {
+  if (typeof record.id !== 'string' || typeof record.created_at !== 'string') {
+    throw new Error('A recovery code could not be read.');
+  }
+  return {
+    id: record.id,
+    createdAt: record.created_at,
+    usedAt: typeof record.used_at === 'string' ? record.used_at : null,
+    retiredAt: typeof record.retired_at === 'string' ? record.retired_at : null,
+  };
+}
+
+/** The caller's own codes, newest first, without their hashes. */
+export async function listRecoveryCodes(): Promise<readonly RecoveryCodeRow[]> {
+  const { data, error } = await supabase()
+    .from('recovery_code')
+    .select('id, created_at, used_at, retired_at')
+    .order('created_at', { ascending: false });
+  if (error !== null) throw new Error(error.message);
+  return data.map(recoveryRowFrom);
+}
+
+/**
+ * Ten new codes, once. Whatever was left of the last set is retired in the same transaction. Needs the second factor in the session: a person asks
+ * for a fresh authenticator code first, as the statement import does.
+ */
+export async function makeRecoveryCodes(): Promise<readonly string[]> {
+  const { data, error } = await supabase().rpc('generate_recovery_codes');
+  if (error !== null) throw new Error(error.message);
+  if (!Array.isArray(data) || data.length === 0 || data.some((c) => typeof c !== 'string')) {
+    throw new Error('The recovery codes could not be made. Try again.');
+  }
+  return data as string[];
+}
+
+/** Retires what is left of the caller's set, for leaving the codes screen without ticking that they are kept. Returns how many. */
+export async function retireRecoveryCodes(): Promise<number> {
+  const { data, error } = await supabase().rpc('retire_recovery_codes');
+  if (error !== null) throw new Error(error.message);
+  return typeof data === 'number' ? data : 0;
+}
+
+/**
+ * Use a recovery code in place of the authenticator, for the person signed in with a password and nothing more. On success their authenticators are
+ * gone and the next step is enrolling a new one, which is what signing in does for anybody with none. The function replies in words a person can act
+ * on (wrong code, paused for an hour), and they are passed on.
+ */
+export async function useRecoveryCode(code: string): Promise<void> {
+  const { data, error } = await supabase().functions.invoke<{ ok?: boolean; error?: string }>('recover-sign-in', { body: { code } });
+
+  if (error !== null) {
+    const context: unknown = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      try {
+        const body = (await context.json()) as { error?: unknown };
+        if (typeof body.error === 'string' && body.error !== '') throw new Error(body.error);
+      } catch (parseError) {
+        if (parseError instanceof Error && parseError.message !== '') throw parseError;
+      }
+    }
+    throw new Error('Could not use that code. Check it and try again.');
+  }
+  if (data?.ok !== true) {
+    throw new Error(typeof data?.error === 'string' ? data.error : 'Could not use that code.');
+  }
+}
