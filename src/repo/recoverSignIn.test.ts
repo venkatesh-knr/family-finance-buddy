@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MESSAGES, recoverSignIn, type Deps } from '../../supabase/functions/recover-sign-in/core.ts';
+import { MESSAGES, recoverSignIn, type Deps, type Verdict } from '../../supabase/functions/recover-sign-in/core.ts';
 
 /**
  * The edge function `recover-sign-in` (docs/design/recovery.md, slice 4.6 A): the decision, with everything it touches replaced by a recording fake.
@@ -23,7 +23,7 @@ function fake(over: Partial<Deps> = {}, users: Record<string, string> = { 'token
     },
     spend: (user, code) => {
       calls.spent.push({ user, code });
-      return Promise.resolve('ok');
+      return Promise.resolve<Verdict>({ result: 'ok', left: 9 });
     },
     factorIds: (user) => {
       calls.listed.push(user);
@@ -91,7 +91,7 @@ describe('a good code', () => {
   it('removes every authenticator of the caller, once each, and says ok', async () => {
     const { deps, calls } = fake();
     const r = await recoverSignIn(ada, deps);
-    expect(r).toEqual({ status: 200, body: { ok: true } });
+    expect(r).toEqual({ status: 200, body: { ok: true, left: 9 } });
     expect(calls.deleted).toEqual([
       { user: 'ada-id', factor: 'f1' },
       { user: 'ada-id', factor: 'f2' },
@@ -112,17 +112,17 @@ describe('a good code', () => {
 
 describe('a code that is not good (RC-I6, the edge of it)', () => {
   it('says so and removes nothing when the database says invalid', async () => {
-    const { deps, calls } = fake({ spend: () => Promise.resolve('invalid') });
+    const { deps, calls } = fake({ spend: () => Promise.resolve<Verdict>({ result: 'invalid', remaining: 3 }) });
     const r = await recoverSignIn(ada, deps);
-    expect(r).toEqual({ status: 400, body: { error: MESSAGES.invalid } });
+    expect(r).toEqual({ status: 400, body: { error: MESSAGES.invalid, remaining: 3 } });
     expect(calls.listed).toEqual([]);
     expect(calls.deleted).toEqual([]);
   });
 
   it('says it is paused, with 429, and removes nothing, when the database says locked', async () => {
-    const { deps, calls } = fake({ spend: () => Promise.resolve('locked') });
+    const { deps, calls } = fake({ spend: () => Promise.resolve<Verdict>({ result: 'locked', until: '2026-12-22T16:44:00.000Z' }) });
     const r = await recoverSignIn(ada, deps);
-    expect(r).toEqual({ status: 429, body: { error: MESSAGES.locked } });
+    expect(r).toEqual({ status: 429, body: { error: MESSAGES.locked, until: '2026-12-22T16:44:00.000Z' } });
     expect(calls.deleted).toEqual([]);
   });
 
@@ -131,7 +131,7 @@ describe('a code that is not good (RC-I6, the edge of it)', () => {
     const { deps } = fake({
       spend: () => {
         asked += 1;
-        return Promise.resolve('invalid');
+        return Promise.resolve<Verdict>({ result: 'invalid', remaining: 2 });
       },
     });
     for (let i = 0; i < 7; i += 1) await recoverSignIn(ada, deps);
@@ -220,5 +220,20 @@ describe('the rows the repository hands the domain', () => {
   it('refuses a row it cannot read rather than guess', async () => {
     const { recoveryRowFrom } = await import('./recovery.ts');
     expect(() => recoveryRowFrom({ id: 1, created_at: null, used_at: null, retired_at: null })).toThrow();
+  });
+});
+
+describe('a refusal as the repository reads it', () => {
+  it('keeps the tries left and the time the pause ends, when the function gave them', async () => {
+    const { refusalFrom } = await import('./recovery.ts');
+    const wrong = refusalFrom({ error: 'That code is not right.', remaining: 3 });
+    expect([wrong?.message, wrong?.remaining, wrong?.until]).toEqual(['That code is not right.', 3, null]);
+    const paused = refusalFrom({ error: 'Paused.', until: '2026-12-22T16:44:00.000Z' });
+    expect([paused?.remaining, paused?.until]).toEqual([null, '2026-12-22T16:44:00.000Z']);
+  });
+
+  it('is nothing for a body that is not a refusal', async () => {
+    const { refusalFrom } = await import('./recovery.ts');
+    for (const body of [null, undefined, 'x', {}, { error: '' }, { error: 4 }]) expect(refusalFrom(body)).toBeNull();
   });
 });

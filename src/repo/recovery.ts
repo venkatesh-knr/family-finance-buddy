@@ -63,27 +63,44 @@ export async function retireRecoveryCodes(): Promise<number> {
   return typeof data === 'number' ? data : 0;
 }
 
+/** A code the function refused: what to say, how many tries are left before the lock, and when the lock ends. */
+export class RecoveryRefused extends Error {
+  readonly remaining: number | null;
+  readonly until: string | null;
+  constructor(message: string, remaining: number | null, until: string | null) {
+    super(message);
+    this.name = 'RecoveryRefused';
+    this.remaining = remaining;
+    this.until = until;
+  }
+}
+
+/** The function's refusal, read from its body; null for a body that is not one. */
+export function refusalFrom(body: unknown): RecoveryRefused | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { error, remaining, until } = body as { error?: unknown; remaining?: unknown; until?: unknown };
+  if (typeof error !== 'string' || error === '') return null;
+  return new RecoveryRefused(error, typeof remaining === 'number' ? remaining : null, typeof until === 'string' ? until : null);
+}
+
 /**
  * Use a recovery code in place of the authenticator, for the person signed in with a password and nothing more. On success their authenticators are
- * gone and the next step is enrolling a new one, which is what signing in does for anybody with none. The function replies in words a person can act
- * on (wrong code, paused for an hour), and they are passed on.
+ * gone and the next step is enrolling a new one, which is what signing in does for anybody with none; how many codes are left comes back, since the
+ * session is at the first level and cannot read the table itself. A refusal is a `RecoveryRefused`, with the tries left or the time the pause ends.
  */
-export async function useRecoveryCode(code: string): Promise<void> {
-  const { data, error } = await supabase().functions.invoke<{ ok?: boolean; error?: string }>('recover-sign-in', { body: { code } });
+export async function useRecoveryCode(code: string): Promise<{ readonly left: number }> {
+  const { data, error } = await supabase().functions.invoke<{ ok?: boolean; left?: number; error?: string }>('recover-sign-in', { body: { code } });
 
   if (error !== null) {
     const context: unknown = (error as { context?: unknown }).context;
     if (context instanceof Response) {
-      try {
-        const body = (await context.json()) as { error?: unknown };
-        if (typeof body.error === 'string' && body.error !== '') throw new Error(body.error);
-      } catch (parseError) {
-        if (parseError instanceof Error && parseError.message !== '') throw parseError;
-      }
+      const refusal = refusalFrom(await context.json().catch(() => null));
+      if (refusal !== null) throw refusal;
     }
     throw new Error('Could not use that code. Check it and try again.');
   }
-  if (data?.ok !== true) {
-    throw new Error(typeof data?.error === 'string' ? data.error : 'Could not use that code.');
+  if (data?.ok !== true || typeof data.left !== 'number') {
+    throw refusalFrom(data) ?? new Error('Could not use that code.');
   }
+  return { left: data.left };
 }

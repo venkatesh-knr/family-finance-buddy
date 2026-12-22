@@ -17,7 +17,7 @@
  */
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { MESSAGES, recoverSignIn, type Deps } from './core.ts';
+import { MESSAGES, recoverSignIn, type Deps, type Verdict } from './core.ts';
 
 /** Where the app is served from; a wildcard would let any page drive this from a visitor's browser. */
 const ALLOWED_ORIGINS = new Set([
@@ -41,6 +41,16 @@ function json(body: unknown, status: number, origin: string | null): Response {
     status,
     headers: { 'Content-Type': 'application/json', ...corsHeaders(origin) },
   });
+}
+
+/** The database's answer as the core expects it, or null for anything that is not one. */
+function asVerdict(data: unknown): Verdict | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const answer = data as { result?: unknown; left?: unknown; remaining?: unknown; until?: unknown };
+  if (answer.result === 'ok' && typeof answer.left === 'number') return { result: 'ok', left: answer.left };
+  if (answer.result === 'invalid' && typeof answer.remaining === 'number') return { result: 'invalid', remaining: answer.remaining };
+  if (answer.result === 'locked' && typeof answer.until === 'string') return { result: 'locked', until: answer.until };
+  return null;
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -76,7 +86,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         console.error('spend_recovery_code failed', error.message);
         return null;
       }
-      return data === 'ok' || data === 'invalid' || data === 'locked' ? data : null;
+      return asVerdict(data);
     },
     factorIds: async (authUserId) => {
       const { data, error } = await admin.auth.admin.mfa.listFactors({ userId: authUserId });
