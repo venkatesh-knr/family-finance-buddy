@@ -270,6 +270,12 @@ applied by an assistant.
      is no.
 5. **No expiry, and a reminder.** Codes do not expire; Profile asks, after a year, whether to regenerate them.
 6. **"I have kept these" is a tick on the screen.** As drawn.
+7. **A Download button beside Print (the owner, 22 December 2026).** The owner asked for what GitHub offers: the ten codes as a text file,
+   `famfinast-recovery-codes.txt`, made in the browser from the codes already on the screen and sent nowhere. It does not need the tick, and
+   it does not change that the codes are shown once. The file holds the ten codes, the day they were made, and two lines saying each works once and
+   to keep the file off the phone. It holds no email address and no name. There is still no Copy button. The cost, which is the reason the design
+   said paper: a downloaded file sits in a Downloads folder that may be backed up to a cloud account, which is the same exposure as a clipboard
+   history, only longer. The screen says so in one line under the button ("Move it off this phone, or delete it once printed").
 
 ## Added by the boards (11 December 2026), proposed
 
@@ -286,9 +292,29 @@ build follows them only once the owner has said so, and the owner may reverse ei
    `recover-with-invite` takes a code and a password and nothing else.
 
 Two more things on the boards follow from rules already here and add none: the screen showing the ten codes offers Print and no
-Copy, which is what Decision 1's "on paper" means (a copied code lands in a clipboard history); and the owner is asked for a
+Copy, which is what Decision 1's "on paper" means (a copied code lands in a clipboard history), and, by Decision 7, a Download beside Print; and the owner is asked for a
 fresh authenticator code before a recovery invitation is made, as for making new codes. The yearly reminder (Decision 5) can be
 dismissed by the person it is for.
+
+## Slice A, what is built and where it differs (22 December 2026), proposed
+
+The owner said to start slice A on 22 December 2026. The database part is `supabase/migrations/20261222120000_recovery_codes.sql` with
+`supabase/tests/recovery_code.test.sql` and `src/domain/recoveryCode.ts`; the edge function, the repository functions and the screens follow.
+Four places differ from the text above. Each is `proposed`: the owner may send it back.
+
+1. **The hash is bcrypt, not sha256.** A code is about fifty bits. Against an unsalted fast hash that is a few GPU-days for anybody holding a
+   copy of the table, and this project now makes a nightly dump of every table. Against bcrypt at cost 10 it is not. The cost is about a tenth of
+   a second per code checked, at most ten checks an attempt, behind the limit of five attempts.
+2. **`reset_demo_household` is not changed.** It deletes household rows and keeps the account, and the codes belong to the account, so a reset
+   does not touch them. Re-creating that function for a table it has no reason to clear would put a hundred lines at risk for nothing.
+3. **The export names neither table, not even as a count,** and lists them in `NOT_EXPORTED` with the reason: they are an account's
+   credentials and not the household's records.
+4. **A wrong code during a lock is refused and not written to the audit log.** The lock is, and so is every wrong code before it. One row per
+   attempt during the lock would let anybody holding a first-level token fill the log.
+
+Also decided in building it, and not a departure: a wrong code is returned as a word (`invalid`, `locked`) and never raised, because a raise rolls
+the transaction back and the count with it; and `retire_recovery_codes()` exists for the proposed choice above (leaving the codes screen without the
+tick retires the set), so a person with no live code is offered a new set at the next sign-in.
 
 ## Not in scope
 

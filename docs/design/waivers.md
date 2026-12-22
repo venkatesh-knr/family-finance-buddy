@@ -92,13 +92,9 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 
 - RC-I1 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I2 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I3 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I4 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I5 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I6 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I7 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I8 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I9 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I10 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I11 — not built: the design (docs/design/recovery.md) is decided and no slice of it is started; roadmap slice 4.6 writes no code until the owner says to — 2026-12-11
-- RC-I12 — not built: the design (docs/design/recovery.md) is decided and no slice of it is started; roadmap slice 4.6 writes no code until the owner says to — 2026-12-11
+- RC-I12 — half built: the audit rows with a stable name and no figure are written and tested (supabase/tests/recovery_code.test.sql); the in-app notice made from them, and the email that is not built, are not, and the notice is a later part of slice A — 2026-12-22

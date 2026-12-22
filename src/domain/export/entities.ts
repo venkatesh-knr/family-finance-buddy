@@ -452,6 +452,10 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'A month an owner or a partner closed without a statement-date card’s statement (docs/design/card-cycles.md section 2.4, CY-I14). A choice about the close, voided when the statement arrives, and no record of a person’s own: the month card says it in words. Read by an owner and a partner only.',
   card_payment_due:
     'The payment a card statement asks for and the day it is due (docs/design/calendar.md section 9, question 5). Written by the statement import and never typed, and read as the account it names is. A stated fact for the Calendar; the next statement states the next one, so a backup has no use for it.',
+  recovery_code:
+    'An account’s recovery codes (docs/design/recovery.md, RC-I4): credentials, not the household’s records, and only a hash of each is kept. Not a count either: nothing about them belongs in a spreadsheet.',
+  recovery_throttle:
+    'How many wrong recovery codes an account has tried (RC-I6). Written by the database function that checks a code and read by no client; not the household’s records.',
 };
 
 /**
