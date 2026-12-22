@@ -270,6 +270,12 @@ applied by an assistant.
      is no.
 5. **No expiry, and a reminder.** Codes do not expire; Profile asks, after a year, whether to regenerate them.
 6. **"I have kept these" is a tick on the screen.** As drawn.
+7. **A Download button beside Print (the owner, 22 December 2026).** The owner asked for what GitHub offers: the ten codes as a text file,
+   `famfinast-recovery-codes.txt`, made in the browser from the codes already on the screen and sent nowhere. It does not need the tick, and
+   it does not change that the codes are shown once. The file holds the ten codes, the day they were made, and two lines saying each works once and
+   to keep the file off the phone. It holds no email address and no name. There is still no Copy button. The cost, which is the reason the design
+   said paper: a downloaded file sits in a Downloads folder that may be backed up to a cloud account, which is the same exposure as a clipboard
+   history, only longer. The screen says so in one line under the button ("Move it off this phone, or delete it once printed").
 
 ## Added by the boards (11 December 2026), proposed
 
@@ -286,7 +292,7 @@ build follows them only once the owner has said so, and the owner may reverse ei
    `recover-with-invite` takes a code and a password and nothing else.
 
 Two more things on the boards follow from rules already here and add none: the screen showing the ten codes offers Print and no
-Copy, which is what Decision 1's "on paper" means (a copied code lands in a clipboard history); and the owner is asked for a
+Copy, which is what Decision 1's "on paper" means (a copied code lands in a clipboard history), and, by Decision 7, a Download beside Print; and the owner is asked for a
 fresh authenticator code before a recovery invitation is made, as for making new codes. The yearly reminder (Decision 5) can be
 dismissed by the person it is for.
 
