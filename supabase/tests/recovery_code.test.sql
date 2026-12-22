@@ -64,6 +64,9 @@ insert into public.membership (user_account_id, household_id, member_id, role) v
 create temporary table _codes (gen integer, n integer, code text);
 grant all on _codes to authenticated;
 
+-- The word of an answer, so most assertions read as they did when it was a word.
+create function pg_temp.spend(a uuid, c text) returns text language sql as $$ select public.spend_recovery_code(a, c) ->> 'result' $$;
+
 -- ============================================== making a set, as the holder, with the second factor (12)
 
 set local role authenticated;
@@ -198,19 +201,19 @@ select is(
 -- ============================================== spending (6)
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ'), 'invalid',
-  'a code nobody was given is refused'
+  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ'), '{"result":"invalid","remaining":4}'::jsonb,
+  'a code nobody was given is refused, and the screen is told four tries are left'
 );
 
 select is(
   public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1',
     (select lower(substr(code, 1, 5) || '-' || substr(code, 6)) from _codes where gen = 1 and n = 1)),
-  'ok',
-  'a real code is accepted as typed on paper: lower case, with its hyphen'
+  '{"result":"ok","left":9}'::jsonb,
+  'a real code is accepted as typed on paper (lower case, with its hyphen), and nine are left'
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 1 and n = 1)), 'invalid',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 1 and n = 1)), 'invalid',
   'RC-I3 — the same code does not spend twice'
 );
 
@@ -220,7 +223,7 @@ select is(
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000b1', (select code from _codes where gen = 1 and n = 2)), 'invalid',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000b1', (select code from _codes where gen = 1 and n = 2)), 'invalid',
   'a code is no use to another account (the database''s half; the token decides the account in the edge function)'
 );
 
@@ -253,30 +256,30 @@ select is(
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 1 and n = 3)), 'invalid',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 1 and n = 3)), 'invalid',
   'RC-I3 — a retired code cannot be spent'
 );
 
 -- ============================================== the limit (9)
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 1)), 'ok',
+  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 1)), '{"result":"ok","left":9}'::jsonb,
   'a right code is accepted, and clears the count of wrong ones so far (three)'
 );
 
 select is(
-  (select array_agg(public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ') order by g) from generate_series(1, 4) g),
-  array['invalid', 'invalid', 'invalid', 'invalid'],
+  (select array_agg(public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ') ->> 'remaining' order by g) from generate_series(1, 4) g),
+  array['4', '3', '2', '1'],
   'RC-I6 — four wrong codes in a row are refused and counted, and the count began again from the right one'
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ'), 'locked',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ'), 'locked',
   'RC-I6 — the fifth locks the account'
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 2)), 'locked',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 2)), 'locked',
   'RC-I6 — and while it is locked even a right code is refused'
 );
 
@@ -288,12 +291,12 @@ select is(
 update public.recovery_throttle set locked_until = now() - interval '1 minute' where user_account_id = 'de200000-0000-4000-8000-0000000000a1';
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 2)), 'ok',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 2)), 'ok',
   'RC-I6 — when the hour is over, a right code is accepted again'
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000b1', 'ZZZZZZZZZZ'), 'invalid',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000b1', 'ZZZZZZZZZZ'), 'invalid',
   'another account''s count is its own: the holder''s lock did not lock the stranger'
 );
 
@@ -302,13 +305,13 @@ update public.recovery_throttle
  where user_account_id = 'de200000-0000-4000-8000-0000000000a1';
 
 select is(
-  (select array_agg(public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ') order by g) from generate_series(1, 4) g),
-  array['invalid', 'invalid', 'invalid', 'invalid'],
+  (select array_agg(public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', 'ZZZZZZZZZZ') ->> 'remaining' order by g) from generate_series(1, 4) g),
+  array['4', '3', '2', '1'],
   'RC-I6 — wrong codes older than fifteen minutes are forgotten: two then four is not six'
 );
 
 select is(
-  public.spend_recovery_code('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 3)), 'ok',
+  pg_temp.spend('ce200000-0000-4000-8000-0000000000a1', (select code from _codes where gen = 2 and n = 3)), 'ok',
   'and a right code after them is accepted, which clears the count'
 );
 

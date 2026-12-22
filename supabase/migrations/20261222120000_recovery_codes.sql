@@ -17,7 +17,7 @@
 --    not touch them. Re-creating that function for a table it has no reason to clear would put a hundred lines at risk for nothing.
 -- 3. The export list names neither table, in `NOT_EXPORTED`, with this reason: they hold an account's credentials and not the household's records,
 --    and nothing about them belongs in a spreadsheet, not even a count.
--- 4. A wrong code is counted, and refused, and returned as a word (`invalid`, `locked`), never raised. A raise rolls the transaction back and the
+-- 4. A wrong code is counted, and refused, and returned as an answer (`invalid` with the tries left, `locked` with the time), never raised. A raise rolls the transaction back and the
 --    count with it, which would make the limit decorative.
 -- 5. A wrong code during a lock is refused and is NOT written to the audit log. The lock is, and so is every wrong code before it (at most five an
 --    interval). Writing one row per attempt during the lock would let anyone holding a first-level token fill the log.
@@ -346,11 +346,12 @@ grant execute on function public.retire_recovery_codes() to authenticated;
 -- from the caller's token, never from the request (RC-I2). This function takes the account on trust, so it is for service_role and nobody else, as
 -- redeem_invite is.
 --
--- It returns a word and does not raise for a wrong code, so that the count it writes is committed with the answer: 'ok', 'invalid' or 'locked'.
--- Five wrong codes inside fifteen minutes lock the account for an hour (RC-I6), and while it is locked even a right code is refused. The limit is
+-- It returns an answer and does not raise for a wrong code, so that the count it writes is committed with it. The answer is a small JSON object, so
+-- that the screen can say what the boards draw: {"result":"ok","left":n} (codes still unspent), {"result":"invalid","remaining":n} (tries before the
+-- lock) or {"result":"locked","until":t}. It carries no code and no hash. Five wrong codes inside fifteen minutes lock the account for an hour (RC-I6), and while it is locked even a right code is refused. The limit is
 -- here and not in the function in front of it, so calling the admin API directly cannot go round it.
 create function public.spend_recovery_code(for_auth_user uuid, code text)
-returns text
+returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -365,12 +366,12 @@ declare
   v_match    uuid;
 begin
   if for_auth_user is null then
-    return 'invalid';
+    return jsonb_build_object('result', 'invalid', 'remaining', 0);
   end if;
 
   select ua.id into v_account from public.user_account ua where ua.auth_user_id = for_auth_user;
   if v_account is null then
-    return 'invalid';
+    return jsonb_build_object('result', 'invalid', 'remaining', 0);
   end if;
 
   insert into public.recovery_throttle (user_account_id) values (v_account) on conflict (user_account_id) do nothing;
@@ -378,7 +379,7 @@ begin
   select * into v_throttle from public.recovery_throttle t where t.user_account_id = v_account for update;
 
   if v_throttle.locked_until is not null and v_throttle.locked_until > now() then
-    return 'locked';
+    return jsonb_build_object('result', 'locked', 'until', v_throttle.locked_until);
   end if;
 
   v_typed := regexp_replace(upper(coalesce(code, '')), '[^0-9A-Z]', '', 'g');
@@ -399,7 +400,11 @@ begin
        set failures = 0, window_started_at = null, locked_until = null
      where user_account_id = v_account;
     perform app.record_recovery_event(v_account, 'recovery_code_used');
-    return 'ok';
+    return jsonb_build_object(
+      'result', 'ok',
+      'left', (select count(*) from public.recovery_code rc
+                where rc.user_account_id = v_account and rc.used_at is null and rc.retired_at is null)
+    );
   end if;
 
   -- A wrong code: counted, in a window that starts at the first of them and is forgotten after fifteen minutes.
@@ -417,18 +422,18 @@ begin
        set failures = 0, window_started_at = null, locked_until = now() + c_lock
      where user_account_id = v_account;
     perform app.record_recovery_event(v_account, 'recovery_locked');
-    return 'locked';
+    return jsonb_build_object('result', 'locked', 'until', now() + c_lock);
   end if;
 
   update public.recovery_throttle
      set failures = v_throttle.failures, window_started_at = v_throttle.window_started_at, locked_until = null
    where user_account_id = v_account;
-  return 'invalid';
+  return jsonb_build_object('result', 'invalid', 'remaining', c_allowed - v_throttle.failures);
 end;
 $fn$;
 
 comment on function public.spend_recovery_code(uuid, text) is
-  'Checks a recovery code for an account and spends it: ok, invalid or locked. service_role only, since it takes the account on trust; the edge function reads that account from the caller''s token. Five wrong codes in fifteen minutes lock the account for an hour.';
+  'Checks a recovery code for an account and spends it. Returns {result: ok, left} or {result: invalid, remaining} or {result: locked, until}. service_role only, since it takes the account on trust; the edge function reads that account from the caller''s token. Five wrong codes in fifteen minutes lock the account for an hour.';
 
 revoke all on function public.spend_recovery_code(uuid, text) from public, anon, authenticated;
 grant execute on function public.spend_recovery_code(uuid, text) to service_role;
