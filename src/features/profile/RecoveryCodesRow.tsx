@@ -1,25 +1,22 @@
 /**
  * Recovery codes under Profile › Sign-in (vibrant-canvas.html, RecoveryCodes, phone 2): how many are left, when they were made, and making new ones.
- * Never the codes (RC-I4). The board's "Other devices" is slice B and is not here.
+ * Never the codes (RC-I4).
  */
 
 import { useEffect, useState } from 'react';
 import { recoveryReminderDue, type RecoveryCodeRow } from '../../domain/recoveryCode.ts';
 import { newestSet } from '../../domain/recoveryFlow.ts';
 import { formatIsoDate, istCalendarDate } from '../../lib/dates.ts';
-import { verifyTotpCode } from '../../repo/auth.ts';
 import { listRecoveryCodes } from '../../repo/recovery.ts';
-import { Button, Field, Notice, Problem } from '../../ui/primitives.tsx';
+import { Button, Notice } from '../../ui/primitives.tsx';
 import { dismissReminder, reminderDismissedFor } from '../recovery/marks.ts';
 import { useShowNewRecoveryCodes } from '../recovery/RecoveryGate.tsx';
+import { FreshCodeForm } from './FreshCodeForm.tsx';
 
 export function RecoveryCodesRow() {
   // undefined while reading; null when it could not be read.
   const [rows, setRows] = useState<readonly RecoveryCodeRow[] | null | undefined>(undefined);
   const [asking, setAsking] = useState(false);
-  const [code, setCode] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const showNewCodes = useShowNewRecoveryCodes();
 
@@ -40,20 +37,6 @@ export function RecoveryCodesRow() {
 
   const set = rows == null ? null : newestSet(rows);
   const due = rows != null && set !== null && recoveryReminderDue(rows, new Date()) && !dismissed && !reminderDismissedFor(set.madeAt);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    try {
-      // A fresh code first: whoever makes a new set can get in with it.
-      await verifyTotpCode(code);
-      showNewCodes();
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'That code was not accepted.');
-      setBusy(false);
-    }
-  };
 
   return (
     <>
@@ -84,37 +67,18 @@ export function RecoveryCodesRow() {
               {set === null ? 'Make codes' : 'Make new codes'}
             </Button>
           ) : (
-            <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
-              <Field
-                label="Six-digit code"
-                hint={set === null ? 'From your authenticator app, to confirm it is you.' : 'From your authenticator app. Your earlier codes stop working.'}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                numeric
-                value={code}
-                onChange={(event) => {
-                  setCode(event.target.value.replace(/\D/g, ''));
-                }}
-              />
-              {problem !== null && <Problem>{problem}</Problem>}
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? 'Checking…' : 'Show new codes'}
-                </Button>
-                <button
-                  type="button"
-                  className="note underline"
-                  onClick={() => {
-                    setAsking(false);
-                    setCode('');
-                    setProblem(null);
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+            // A fresh code first: whoever makes a new set can get in with it.
+            <FreshCodeForm
+              hint={set === null ? 'From your authenticator app, to confirm it is you.' : 'From your authenticator app. Your earlier codes stop working.'}
+              submitLabel="Show new codes"
+              onConfirmed={() => {
+                showNewCodes();
+                return Promise.resolve();
+              }}
+              onCancel={() => {
+                setAsking(false);
+              }}
+            />
           )}
         </div>
       )}

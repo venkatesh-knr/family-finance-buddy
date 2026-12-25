@@ -121,6 +121,53 @@ test('Profile says how many codes are left and when they were made, and never a 
   await page.screenshot({ path: test.info().outputPath('recovery-profile.png'), fullPage: true });
 });
 
+/**
+ * The six-digit check is answered with the session the page already holds, and the sign-out is answered here: nothing is challenged, no token is
+ * rotated (that would break the suite's saved sign-in) and no session is ended. What is returned is every sign-out the screen asked for.
+ */
+async function signOutAnswers(page: Page, status: number) {
+  const asked: string[] = [];
+  await page.route('**/auth/v1/factors/*/challenge', (route) => answer(route, 200, { id: 'e2e-challenge', type: 'totp', expires_at: 4102444800 }));
+  await page.route('**/auth/v1/factors/*/verify', async (route) => {
+    if (route.request().method() === 'OPTIONS') return answer(route, 204, null);
+    const session = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      return JSON.parse(localStorage.getItem(key ?? '') ?? 'null') as unknown;
+    });
+    return answer(route, 200, session);
+  });
+  await page.route('**/auth/v1/logout*', (route) => {
+    if (route.request().method() !== 'OPTIONS') asked.push(new URL(route.request().url()).searchParams.get('scope') ?? '');
+    return answer(route, status, status === 204 ? null : { message: 'Service unavailable' });
+  });
+  return asked;
+}
+
+async function askToSignOthersOut(page: Page) {
+  await page.goto('/#/profile');
+  const signIn = page.getByRole('region', { name: 'Sign-in' });
+  await signIn.getByRole('button', { name: 'Sign out of all other devices' }).click({ timeout: 20_000 });
+  await signIn.getByLabel('Six-digit code').fill('123456');
+  await signIn.getByRole('button', { name: 'Sign them out' }).click();
+  return signIn;
+}
+
+test('Profile signs out every other device after a fresh code, and this one stays in', async ({ page }) => {
+  const asked = await signOutAnswers(page, 204);
+  const signIn = await askToSignOthersOut(page);
+  await expect(signIn.getByRole('status')).toHaveText(/Signed out everywhere except here\. .*up to an hour\./);
+  expect(asked).toEqual(['others']);
+  await page.screenshot({ path: test.info().outputPath('other-devices.png'), fullPage: true });
+  await expect(signIn.getByRole('button', { name: 'Sign out of all other devices' })).toBeVisible();
+});
+
+test('a sign-out that failed is not reported as done', async ({ page }) => {
+  await signOutAnswers(page, 500);
+  const signIn = await askToSignOthersOut(page);
+  await expect(signIn.getByRole('alert')).toBeVisible();
+  await expect(signIn.getByText('Signed out everywhere except here')).toHaveCount(0);
+});
+
 test('Overview tells an owner that a code was used, and the owner can dismiss it', async ({ page }) => {
   await page.route('**/rest/v1/audit_log*', (route) => {
     if (!route.request().url().includes('recovery_event')) return route.fallback();

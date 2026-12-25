@@ -290,6 +290,18 @@ export async function refreshSignIn(): Promise<void> {
   if (error !== null) await client.auth.signOut({ scope: 'local' });
 }
 
+/**
+ * Ends every other session and leaves this one (docs/design/recovery.md, Sign out of all other devices). The auth client treats a sign-out of
+ * others that was refused for a dead session as done, so the session is proved good first: that is a failure here, never a silent success.
+ */
+export async function signOutOtherDevices(): Promise<void> {
+  const client = supabase();
+  const { error: dead } = await client.auth.getUser();
+  if (dead !== null) throw new Error(dead.message);
+  const { error } = await client.auth.signOut({ scope: 'others' });
+  if (error !== null) throw new Error(error.message);
+}
+
 export async function signOut(): Promise<void> {
   const client = supabase();
   const { error } = await client.auth.signOut();

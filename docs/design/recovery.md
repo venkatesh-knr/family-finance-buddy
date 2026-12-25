@@ -4,8 +4,8 @@
 
 What happens when a person can no longer sign in, and what the app must offer so that a lost phone does
 not become a lost household record. This is slice 4.6 of `docs/roadmap.md`. **The owner answered its six
-questions on 11 December 2026 (see Decisions, at the end). Slice A was started on his word on 22 December 2026 and is built (see Slice A, below);
-slices B to D are design only, and nothing more is built until the owner says to start one.** Boards come from Cowork.
+questions on 11 December 2026 (see Decisions, at the end). Slice A was started on their word on 22 December 2026 and slice B on 25 December 2026, and both are built;
+slices C and D are design only, and nothing more is built until the owner says to start one.** Boards come from Cowork.
 
 It builds on blueprint §20 layer 10 ("Plan for being locked out"): one-time recovery codes kept on
 paper, a second person with owner rights, and a lost-device path in which someone else revokes a session
@@ -132,6 +132,14 @@ A control in Profile › Sign-in: **Sign out of all other devices**, asking for 
 first. It calls `signOut({ scope: 'others' })`, which revokes every other refresh token and leaves this
 session alone. It is the answer to "I lost my phone, and I got back in" and to "I think someone else is
 signed in", and it should also be offered, in words, straight after a recovery code is used.
+
+**What it cannot do.** It ends the other devices' ability to renew their sign-in. A device already open holds a token that stays good until
+it runs out, at most an hour, and the screen says so. A sign-out asked for on a session that is itself dead is reported as a failure, not as done.
+
+**After a recovery code.** The auth library's notes say that removing a verified authenticator signs the person out of every session, so
+accepting a code already does what this control does, and there is no authenticator at that moment to confirm with. "Code accepted" therefore
+puts it in words and offers no button. That the other sessions do end has not been checked against the live project: the throwaway-account
+test is where to check it.
 
 It needs no table and no function of our own. A session list (which devices, when) is a later improvement
 that the auth service does not expose to a browser; this does not wait for it.
