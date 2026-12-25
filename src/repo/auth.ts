@@ -13,7 +13,7 @@
  */
 
 import { svgMarkupFromQr } from '../lib/qr.ts';
-import { describeMfaFailure } from './authErrors.ts';
+import { describeMfaFailure, describeSignOutOthersFailure } from './authErrors.ts';
 import { supabase } from './client.ts';
 
 export type AuthStage =
@@ -297,9 +297,10 @@ export async function refreshSignIn(): Promise<void> {
 export async function signOutOtherDevices(): Promise<void> {
   const client = supabase();
   const { error: dead } = await client.auth.getUser();
-  if (dead !== null) throw new Error(dead.message);
+  // A session the server no longer knows is a timed-out sign-in, whatever status it was refused with.
+  if (dead !== null) throw new Error(describeSignOutOthersFailure(dead.status === 0 || dead.name === 'AuthRetryableFetchError' ? dead : { message: dead.message, status: 401 }));
   const { error } = await client.auth.signOut({ scope: 'others' });
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) throw new Error(describeSignOutOthersFailure(error));
 }
 
 export async function signOut(): Promise<void> {

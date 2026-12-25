@@ -136,10 +136,10 @@ signed in", and it should also be offered, in words, straight after a recovery c
 **What it cannot do.** It ends the other devices' ability to renew their sign-in. A device already open holds a token that stays good until
 it runs out, at most an hour, and the screen says so. A sign-out asked for on a session that is itself dead is reported as a failure, not as done.
 
-**After a recovery code.** The auth library's notes say that removing a verified authenticator signs the person out of every session, so
-accepting a code already does what this control does, and there is no authenticator at that moment to confirm with. "Code accepted" therefore
-puts it in words and offers no button. That the other sessions do end has not been checked against the live project: the throwaway-account
-test is where to check it.
+**After a recovery code.** There is no authenticator at that moment to confirm with, so "Code accepted" puts this in words and offers no
+button. The auth library's notes also say that removing a verified authenticator signs the person out of every session, this device included,
+and that verifying one signs out the others. **Neither has been checked against the live project.** The throwaway-account test is where to
+check both, with the account signed in on two devices: if the first is so, the person is asked for their password again before enrolling.
 
 It needs no table and no function of our own. A session list (which devices, when) is a later improvement
 that the auth service does not expose to a browser; this does not wait for it.

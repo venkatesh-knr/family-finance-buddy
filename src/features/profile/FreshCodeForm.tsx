@@ -39,6 +39,8 @@ export function FreshCodeForm({
   return (
     <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
       <Field
+        // Pressing the button that opened this took its place, so the focus is brought here rather than lost.
+        autoFocus
         label="Six-digit code"
         hint={hint}
         inputMode="numeric"

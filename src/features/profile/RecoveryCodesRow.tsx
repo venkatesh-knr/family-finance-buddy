@@ -17,6 +17,8 @@ export function RecoveryCodesRow() {
   // undefined while reading; null when it could not be read.
   const [rows, setRows] = useState<readonly RecoveryCodeRow[] | null | undefined>(undefined);
   const [asking, setAsking] = useState(false);
+  // Set once the form has been cancelled, so that the focus returns to the button that opened it.
+  const [cancelled, setCancelled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const showNewCodes = useShowNewRecoveryCodes();
 
@@ -58,6 +60,7 @@ export function RecoveryCodesRow() {
         <div className="setpanel">
           {!asking ? (
             <Button
+              autoFocus={cancelled}
               type="button"
               variant="quiet"
               onClick={() => {
@@ -77,6 +80,7 @@ export function RecoveryCodesRow() {
               }}
               onCancel={() => {
                 setAsking(false);
+                setCancelled(true);
               }}
             />
           )}

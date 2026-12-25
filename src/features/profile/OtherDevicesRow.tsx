@@ -10,7 +10,7 @@ import { Button, Notice } from '../../ui/primitives.tsx';
 import { FreshCodeForm } from './FreshCodeForm.tsx';
 
 export function OtherDevicesRow() {
-  const [state, setState] = useState<'idle' | 'asking' | 'done'>('idle');
+  const [state, setState] = useState<'idle' | 'asking' | 'cancelled' | 'done'>('idle');
 
   return (
     // One block with one line above it: the name, what it does and the button belong together.
@@ -26,7 +26,7 @@ export function OtherDevicesRow() {
             setState('done');
           }}
           onCancel={() => {
-            setState('idle');
+            setState('cancelled');
           }}
         />
       ) : (
@@ -37,6 +37,8 @@ export function OtherDevicesRow() {
             </div>
           )}
           <Button
+            // Back from the form, the focus returns to the button that opened it.
+            autoFocus={state !== 'idle'}
             type="button"
             variant="quiet"
             onClick={() => {

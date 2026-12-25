@@ -147,6 +147,7 @@ async function askToSignOthersOut(page: Page) {
   await page.goto('/#/profile');
   const signIn = page.getByRole('region', { name: 'Sign-in' });
   await signIn.getByRole('button', { name: 'Sign out of all other devices' }).click({ timeout: 20_000 });
+  await expect(signIn.getByLabel('Six-digit code')).toBeFocused();
   await signIn.getByLabel('Six-digit code').fill('123456');
   await signIn.getByRole('button', { name: 'Sign them out' }).click();
   return signIn;
@@ -158,13 +159,15 @@ test('Profile signs out every other device after a fresh code, and this one stay
   await expect(signIn.getByRole('status')).toHaveText(/Signed out everywhere except here\. .*up to an hour\./);
   expect(asked).toEqual(['others']);
   await page.screenshot({ path: test.info().outputPath('other-devices.png'), fullPage: true });
-  await expect(signIn.getByRole('button', { name: 'Sign out of all other devices' })).toBeVisible();
+  await expect(signIn.getByRole('button', { name: 'Sign out of all other devices' })).toBeFocused();
 });
 
 test('a sign-out that failed is not reported as done', async ({ page }) => {
   await signOutAnswers(page, 500);
   const signIn = await askToSignOthersOut(page);
-  await expect(signIn.getByRole('alert')).toBeVisible();
+  await expect(signIn.getByRole('alert')).toHaveText(/The other devices were not signed out\. Try again with a new code\./);
+  await signIn.getByRole('button', { name: 'Cancel' }).click();
+  await expect(signIn.getByRole('button', { name: 'Sign out of all other devices' })).toBeFocused();
   await expect(signIn.getByText('Signed out everywhere except here')).toHaveCount(0);
 });
 
