@@ -24,6 +24,7 @@ import { istCalendarDate } from '../../lib/dates.ts';
 import { formatMoney } from '../../lib/money.ts';
 import { householdAssets, householdSpending } from '../../repo/summary.ts';
 import { AssetTile } from '../../ui/AssetTile.tsx';
+import { RecoveryNotices } from '../overview/RecoveryNotices.tsx';
 import { kindLabel } from '../../ui/labels.ts';
 import { Card, Caveat, Loading, Problem } from '../../ui/primitives.tsx';
 
@@ -92,6 +93,10 @@ export function SummaryScreen({
 
   return (
     <div className="flex flex-col gap-2.5">
+      {/* A contributor and a viewer have no Overview, and are owed the notice about themselves all the same. */}
+      {(role === 'contributor' || role === 'viewer') && (
+        <RecoveryNotices householdId={householdId} viewerMemberId={null} isOwner={false} nameOf={() => 'you'} />
+      )}
       <Card
         title="Household spending"
         aside={

@@ -67,6 +67,7 @@ import { toFixFacts } from './toFixFacts.ts';
 import { kindLabel } from '../../ui/labels.ts';
 import { JoinHousehold } from '../household/JoinHousehold.tsx';
 import { ScopeSwitch, useScope, whose } from '../../app/scope.tsx';
+import { RecoveryNotices } from './RecoveryNotices.tsx';
 
 /** "Sep 2026" for a date in September 2026. */
 function monthYear(date: string): string {
@@ -476,6 +477,18 @@ export function OverviewScreen({
       2026). Each block keeps its own height, and a wrapper with nothing in it
       takes no room.
     */
+    <>
+    {/* Above the grid, so it is first on a wide screen too, where the cards are placed by row. */}
+    {listing !== null && (
+      <div className="flex flex-col gap-2.5 empty:hidden mb-2.5">
+        <RecoveryNotices
+          householdId={listing.household.id}
+          viewerMemberId={listing.viewer.memberId}
+          isOwner={listing.viewer.role === 'owner'}
+          nameOf={(id) => listing.members.find((member) => member.id === id)?.displayName ?? 'a member'}
+        />
+      </div>
+    )}
     <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:items-start">
       {problem !== null && (
         <div className="lg:col-span-2">
@@ -1363,6 +1376,7 @@ export function OverviewScreen({
 
       </div>
     </div>
+    </>
   );
 }
 

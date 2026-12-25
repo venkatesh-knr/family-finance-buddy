@@ -100,7 +100,7 @@ export async function listRecentActivity(
 
   const { data, error } = await client
     .from('audit_log')
-    .select('id, entity, entity_id, action, at, actor, before, after')
+    .select('id, entity, entity_id, action, at, actor, before, after, member_id')
     .eq('household_id', householdId)
     .order('at', { ascending: false })
     .limit(limit);
@@ -120,7 +120,11 @@ export async function listRecentActivity(
       id: String(record['id']),
       entity: requireString(record['entity'], 'audit_log.entity'),
       entityId: String(record['entity_id'] ?? ''),
-      snapshot: snapshotOf(record['after']) ?? snapshotOf(record['before']),
+      // A recovery event names whose it is on the row and not in its snapshot, so it is carried in with it.
+      snapshot:
+        record['entity'] === 'recovery_event'
+          ? { ...snapshotOf(record['after']), member_id: record['member_id'] }
+          : (snapshotOf(record['after']) ?? snapshotOf(record['before'])),
       action: action as AuditAction,
       at: requireString(record['at'], 'audit_log.at'),
       actor: typeof actor === 'string' ? actor : null,
@@ -192,6 +196,7 @@ export async function activityNames(entries: readonly ActivityEntry[]): Promise<
   }
 
   const client = supabase();
+  await nameRecoveryEvents(entries, names);
   try {
     // Holdings that are still there say which instrument they are.
     const holdingIds = [...new Set(holdingOf.values())];
@@ -320,3 +325,21 @@ function asRepositoryError(error: ProviderError): Error {
 
 /** Re-exported for a screen that wants to show a date without importing two modules. */
 export type { IsoDate };
+
+/** A recovery event is named by the member it is about. A name that cannot be read is left off: the line still says what happened. */
+async function nameRecoveryEvents(entries: readonly ActivityEntry[], names: Map<string, string>): Promise<void> {
+  const about = entries.flatMap((entry) => {
+    const member = entry.entity === 'recovery_event' ? entry.snapshot?.['member_id'] : undefined;
+    return typeof member === 'string' ? [{ id: entry.id, member }] : [];
+  });
+  if (about.length === 0) return;
+  const { data } = await supabase()
+    .from('member')
+    .select('id, display_name')
+    .in('id', [...new Set(about.map((a) => a.member))]);
+  const byId = new Map((data ?? []).map((row: { id: unknown; display_name: unknown }) => [String(row.id), String(row.display_name)]));
+  for (const { id, member } of about) {
+    const name = byId.get(member);
+    if (name !== undefined) names.set(id, name);
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityLine, activityPhrase, clockTime, dayLabel, groupByDay } from './activity.ts';
+import { activityLine, activityPhrase, clockTime, dayLabel, groupByDay, recoveryPhrase } from './activity.ts';
 
 // Fixed instants, and Kolkata's answers: the test must give the same result on a device in any zone.
 // 2026-10-15T16:30:00Z is 22:00 IST on 15 October.
@@ -84,5 +84,17 @@ describe('days and times are Kolkata\'s', () => {
 
   it('gives an empty list no groups', () => {
     expect(groupByDay([], now)).toEqual([]);
+  });
+});
+
+describe('a recovery event in the activity list', () => {
+  it('is worded from the event it records', () => {
+    expect(recoveryPhrase('recovery_code_used')).toBe('Used a recovery code');
+    expect(recoveryPhrase('recovery_locked')).toBe('Recovery codes paused after wrong tries');
+  });
+
+  it('still says what it is about for an event nobody has worded', () => {
+    expect(recoveryPhrase('something_new')).toBe('Recovery codes');
+    expect(recoveryPhrase(undefined)).toBe('Recovery codes');
   });
 });

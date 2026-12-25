@@ -19,6 +19,7 @@ import { roleSummary } from '../../domain/access.ts';
 import { formatIsoDate, istCalendarDate } from '../../lib/dates.ts';
 import { formatMoney } from '../../lib/money.ts';
 import { passwordProblem } from '../../lib/password.ts';
+import { RecoveryCodesRow } from './RecoveryCodesRow.tsx';
 import { changePassword, signOut, totpStatus, verifyTotpCode, type TotpStatus } from '../../repo/auth.ts';
 import { listExpenses } from '../../repo/expenses.ts';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../../repo/profile.ts';
 import { Button, Caveat, Field, Notice, PasswordField, Pill, Problem } from '../../ui/primitives.tsx';
 import { ShowMore, useReveal } from '../../ui/ShowMore.tsx';
-import { activityLine, activityPhrase, clockTime, groupByDay } from './activity.ts';
+import { activityLine, activityPhrase, recoveryPhrase, clockTime, groupByDay } from './activity.ts';
 
 function Chevron({ open = false }: { open?: boolean }) {
   return (
@@ -210,6 +211,8 @@ export function ProfileScreen({ email, householdId, privacy }: { email: string |
             </p>
           </div>
         )}
+
+        <RecoveryCodesRow />
       </section>
 
       {/* How many of your entries are private, and which. */}
@@ -300,7 +303,9 @@ export function ProfileScreen({ email, householdId, privacy }: { email: string |
               <h3 className="recent-day">{group.label}</h3>
               <ul className="recent-rows">
                 {group.entries.map((entry) => {
-                  const line = activityLine(activityPhrase(entry.entity, entry.action), names.get(entry.id) ?? null);
+                  const phrase =
+                    entry.entity === 'recovery_event' ? recoveryPhrase(entry.snapshot?.['event']) : activityPhrase(entry.entity, entry.action);
+                  const line = activityLine(phrase, names.get(entry.id) ?? null);
                   return (
                     <li key={entry.id} className="activity-row">
                       <span className="min-w-0 flex-1">

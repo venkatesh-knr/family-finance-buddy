@@ -48,7 +48,7 @@ export const MESSAGES = {
   locked: 'Too many wrong codes. Recovery is paused for an hour. Try again then.',
   couldNotCheck: 'Could not check that code. Try again shortly.',
   couldNotRemove:
-    'That code was accepted, but your authenticator could not be removed. Use another code. If that fails too, ask an owner of your household for help.',
+    'That code was accepted, but your authenticator could not be removed. Use another code, or try again later.',
 } as const;
 
 function bearer(authorization: string | null): string | null {
