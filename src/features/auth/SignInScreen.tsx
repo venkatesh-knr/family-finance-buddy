@@ -330,7 +330,7 @@ function PresentCode({ email, onRecovered }: { email: string | null; onRecovered
         <CodeForm submitLabel="Sign in" />
         <button
           type="button"
-          className="note self-start underline"
+          className="link-strong"
           onClick={() => {
             setRecovering(true);
           }}

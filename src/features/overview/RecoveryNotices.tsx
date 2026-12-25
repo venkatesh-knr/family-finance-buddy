@@ -6,8 +6,10 @@
 import { useEffect, useState } from 'react';
 import { RECOVERY_NOTICE_DAYS, recoveryNotices, type RecoveryUse } from '../../domain/recoveryFlow.ts';
 import { formatIsoDate, istCalendarDate } from '../../lib/dates.ts';
+import { hashFor } from '../../app/route.ts';
 import { listRecoveryUses } from '../../repo/recovery.ts';
 import { Notice } from '../../ui/primitives.tsx';
+import { clockTime } from '../profile/activity.ts';
 import { dismissNotice, dismissedNotices } from '../recovery/marks.ts';
 
 export function RecoveryNotices({
@@ -17,7 +19,8 @@ export function RecoveryNotices({
   nameOf,
 }: {
   householdId: string;
-  viewerMemberId: string;
+  /** Null on the summary, whose reader is handed only their own rows. */
+  viewerMemberId: string | null;
   isOwner: boolean;
   nameOf: (memberId: string) => string;
 }) {
@@ -45,24 +48,30 @@ export function RecoveryNotices({
   return (
     <>
       {notices.map((notice) => (
-        <div key={notice.id} role="status">
-          <Notice>
-            A recovery code was used for {notice.mine ? 'you' : nameOf(notice.memberId)} on {formatIsoDate(istCalendarDate(new Date(notice.at)))}.
-            {notice.mine && ' If this was not you, change your password and tell an owner.'}
+        <section key={notice.id} className="card security-notice" role="status">
+          <Notice tone="due">
+            <strong>A recovery code was used for {notice.mine ? 'you' : nameOf(notice.memberId)}</strong> on{' '}
+            {formatIsoDate(istCalendarDate(new Date(notice.at)))} at {clockTime(notice.at)}.{' '}
+            {notice.mine ? 'If this was not you, change your password and tell an owner.' : 'If that was not them, ask them to change their password.'}
           </Notice>
           {notice.dismissible && (
-            <button
-              type="button"
-              className="note mt-1 underline"
-              onClick={() => {
-                dismissNotice(notice.id);
-                setDismissed(dismissedNotices());
-              }}
-            >
-              Dismiss
-            </button>
+            <div className="mt-2 flex flex-wrap items-center gap-4">
+              <a className="link-strong" href={hashFor('settings')}>
+                Open Members
+              </a>
+              <button
+                type="button"
+                className="note underline"
+                onClick={() => {
+                  dismissNotice(notice.id);
+                  setDismissed(dismissedNotices());
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
           )}
-        </div>
+        </section>
       ))}
     </>
   );

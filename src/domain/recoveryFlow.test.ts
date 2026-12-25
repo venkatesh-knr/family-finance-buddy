@@ -16,26 +16,41 @@ import {
 import type { RecoveryCodeRow } from './recoveryCode.ts';
 
 describe('when a new set of codes is shown', () => {
-  const quiet = { unconfirmed: false, justPassedSecondFactor: false, left: 10 };
+  const made = '2026-12-11T10:00:00Z';
+  const later = '2026-12-20T10:00:00Z';
+  const code = (createdAt: string, over: Partial<RecoveryCodeRow> = {}): RecoveryCodeRow => ({
+    id: createdAt + String(over.usedAt ?? ''),
+    createdAt,
+    usedAt: null,
+    retiredAt: null,
+    ...over,
+  });
+  const quiet = { unconfirmedSet: null, justPassedSecondFactor: false, rows: [code(made)] };
 
   it('is shown after the authenticator code to a person with none left', () => {
-    expect(shouldOfferRecoveryCodes({ ...quiet, justPassedSecondFactor: true, left: 0 })).toBe(true);
+    expect(shouldOfferRecoveryCodes({ ...quiet, justPassedSecondFactor: true, rows: [] })).toBe(true);
+    expect(shouldOfferRecoveryCodes({ ...quiet, justPassedSecondFactor: true, rows: [code(made, { usedAt: later })] })).toBe(true);
   });
 
   it('is not shown after the authenticator code to a person who has some', () => {
-    expect(shouldOfferRecoveryCodes({ ...quiet, justPassedSecondFactor: true, left: 1 })).toBe(false);
+    expect(shouldOfferRecoveryCodes({ ...quiet, justPassedSecondFactor: true })).toBe(false);
   });
 
   it('is not sprung on a session that was already open', () => {
-    expect(shouldOfferRecoveryCodes({ ...quiet, left: 0 })).toBe(false);
+    expect(shouldOfferRecoveryCodes({ ...quiet, rows: [] })).toBe(false);
   });
 
-  it('is shown again when the last set was never ticked as kept, however many are left in it', () => {
-    expect(shouldOfferRecoveryCodes({ ...quiet, unconfirmed: true })).toBe(true);
+  it('is shown again when the set that was never ticked as kept is still the newest', () => {
+    expect(shouldOfferRecoveryCodes({ ...quiet, unconfirmedSet: made })).toBe(true);
+  });
+
+  it('leaves a later set alone: an old tick owed on this device never retires codes made since on another', () => {
+    const rows = [code(made, { retiredAt: later }), code(later)];
+    expect(shouldOfferRecoveryCodes({ ...quiet, unconfirmedSet: made, rows })).toBe(false);
   });
 
   it('is never shown when the codes could not be read, so a missing table or a dead network does not stand in the way of signing in', () => {
-    expect(shouldOfferRecoveryCodes({ unconfirmed: true, justPassedSecondFactor: true, left: null })).toBe(false);
+    expect(shouldOfferRecoveryCodes({ unconfirmedSet: made, justPassedSecondFactor: true, rows: null })).toBe(false);
   });
 });
 
@@ -148,6 +163,10 @@ describe('the notice that a recovery code was used', () => {
     const recent = { ...use, at: '2026-12-15T12:01:00Z' };
     expect(recoveryNotices([old], herself, new Set(), now)).toEqual([]);
     expect(recoveryNotices([recent], herself, new Set(), now)).toHaveLength(1);
+  });
+
+  it('treats every row as the reader’s own where the reader is not told their member id, since the audit policy hands them no other', () => {
+    expect(recoveryNotices([use], { memberId: null, isOwner: false }, new Set(['1']), now)[0]).toMatchObject({ mine: true, dismissible: false });
   });
 
   it('is shown to nobody who is neither the subject nor an owner', () => {

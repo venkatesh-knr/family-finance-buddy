@@ -4,8 +4,8 @@
 
 What happens when a person can no longer sign in, and what the app must offer so that a lost phone does
 not become a lost household record. This is slice 4.6 of `docs/roadmap.md`. **The owner answered its six
-questions on 11 December 2026 (see Decisions, at the end). It is still design only: no code, no migration and
-no board, and nothing is built until the owner says to start a slice.** Boards come from Cowork.
+questions on 11 December 2026 (see Decisions, at the end). Slice A was started on his word on 22 December 2026 and is built (see Slice A, below);
+slices B to D are design only, and nothing more is built until the owner says to start one.** Boards come from Cowork.
 
 It builds on blueprint §20 layer 10 ("Plan for being locked out"): one-time recovery codes kept on
 paper, a second person with owner rights, and a lost-device path in which someone else revokes a session
@@ -313,8 +313,14 @@ Four places differ from the text above. Each is `proposed`: the owner may send i
    attempt during the lock would let anybody holding a first-level token fill the log.
 
 Also decided in building it, and not a departure: a wrong code is returned as a word (`invalid`, `locked`) and never raised, because a raise rolls
-the transaction back and the count with it; and `retire_recovery_codes()` exists for the proposed choice above (leaving the codes screen without the
-tick retires the set), so a person with no live code is offered a new set at the next sign-in.
+the transaction back and the count with it; and `retire_recovery_codes()` was made for the proposed choice above (leaving the codes screen without the
+tick retires the set). The screens do not call it: nothing can be relied on to run as a tab closes, so the set is retired when its replacement is
+made, the next time the app opens on that device (see the Departures table).
+
+The screens are built (25 December 2026). Where they differ from the boards is in the Departures table of `conformance.md`, each `proposed`.
+Two things about them are worth saying here. Nothing is read or shown when a person's codes cannot be read, so a missing table or a dead
+network never stands between signing in and the app. And a set is offered only to somebody who has just given their authenticator code and
+has none left, or who was shown a set on this device and never ticked it as kept: a session already open is left alone.
 
 ## Not in scope
 

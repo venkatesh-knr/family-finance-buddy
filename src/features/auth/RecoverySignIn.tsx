@@ -10,7 +10,7 @@ import { codeProblem, triesLeftText } from '../../domain/recoveryFlow.ts';
 import { RECOVERY_CODE_COUNT } from '../../domain/recoveryCode.ts';
 import { RecoveryRefused, spendRecoveryCode } from '../../repo/recovery.ts';
 import { SignInLogo } from '../../ui/Logo.tsx';
-import { Button, Card, Field } from '../../ui/primitives.tsx';
+import { Button, Card, Field, Notice } from '../../ui/primitives.tsx';
 import { clockTime } from '../profile/activity.ts';
 import { markCodeAccepted } from '../recovery/marks.ts';
 
@@ -59,11 +59,12 @@ export function UseRecoveryCode({ onBack, onAccepted }: { onBack: () => void; on
   if (pausedUntil !== null) {
     return (
       <Frame title="Recovery codes are paused" blurb={`For this account, until ${clockTime(pausedUntil)}.`}>
-        <p className="text-caption" role="status">
-          Five wrong codes in a quarter of an hour. Codes will work again in an hour. This has been recorded, and the household&rsquo;s owners can see
-          it.
-        </p>
-        <p className="note">Still locked out with no paper? Ask an owner of your household to help you sign in again.</p>
+        <div role="status">
+          <Notice tone="due">
+            Five wrong codes in a quarter of an hour. Codes will work again in an hour. This has been recorded, and the household&rsquo;s owners can
+            see it.
+          </Notice>
+        </div>
         <Button type="button" variant="quiet" onClick={onBack}>
           Back to sign-in
         </Button>
@@ -91,7 +92,7 @@ export function UseRecoveryCode({ onBack, onAccepted }: { onBack: () => void; on
         <Button type="submit" disabled={busy || code.trim() === ''}>
           {busy ? 'Checking…' : 'Use this code'}
         </Button>
-        <button type="button" className="note self-start underline" onClick={onBack}>
+        <button type="button" className="link-strong" onClick={onBack}>
           Back to the six-digit code
         </button>
       </form>
@@ -114,7 +115,9 @@ export function CodeAccepted({ left, onContinue }: { left: number; onContinue: (
         <li>If the old phone may be in someone else&rsquo;s hands, change your password under Profile.</li>
         <li>Make new recovery codes if you used your last few.</li>
       </ol>
-      <p className="note">The household&rsquo;s owners will see that a recovery code was used for you today.</p>
+      <p className="text-caption">
+        <strong>The household&rsquo;s owners will see that a recovery code was used for you today.</strong>
+      </p>
       <Button
         type="button"
         disabled={busy}

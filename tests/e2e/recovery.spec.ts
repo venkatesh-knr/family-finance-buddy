@@ -25,21 +25,31 @@ function row(n: number, used: boolean) {
   return { id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, created_at: '2026-12-11T10:00:00Z', used_at: used ? '2026-12-12T10:00:00Z' : null, retired_at: null };
 }
 
-test('a set that was never ticked as kept is made again, and Done waits for the tick', async ({ page }) => {
-  const email = process.env['E2E_EMAIL'] ?? '';
-  await page.addInitScript((who) => {
+const MADE = '2026-12-11T10:00:00Z';
+
+/** This device owes a tick for the set made then, as it would had that set been shown here and the tab closed. Once per page, so a reload keeps what the app did. */
+async function owesATick(page: Page, madeAt: string) {
+  const mark = JSON.stringify({ email: process.env['E2E_EMAIL'] ?? '', madeAt });
+  await page.addInitScript((value) => {
     if (sessionStorage.getItem('e2e-marked') === null) {
-      localStorage.setItem('famfinast:recovery-unconfirmed', who);
+      localStorage.setItem('famfinast:recovery-unconfirmed', value);
       sessionStorage.setItem('e2e-marked', '1');
     }
-  }, email);
-  await codesRead(page, []);
+  }, mark);
+}
+
+const tenRows = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => row(n, false));
+
+test('a set that was never ticked as kept is made again, and Done waits for the tick', async ({ page }) => {
+  await owesATick(page, MADE);
+  await codesRead(page, tenRows());
   await page.route('**/rest/v1/rpc/generate_recovery_codes*', (route) => answer(route, 200, CODES));
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Keep these recovery codes' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')).toHaveCount(10);
   await expect(page.getByText('7KQ3M-XW9PD')).toBeVisible();
+  await expect(page.getByText('Shown once. Your earlier codes no longer work.')).toBeVisible();
 
   const done = page.getByRole('button', { name: 'Done' });
   await expect(done).toBeDisabled();
@@ -59,6 +69,33 @@ test('a set that was never ticked as kept is made again, and Done waits for the 
   await done.click();
   await expect(page.getByRole('group', { name: 'Screen' }).first()).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => localStorage.getItem('famfinast:recovery-unconfirmed'))).toBeNull();
+});
+
+test('a tick still owed for an older set leaves the set made since alone', async ({ page }) => {
+  await owesATick(page, '2026-11-01T10:00:00Z');
+  await codesRead(page, tenRows());
+  let made = 0;
+  await page.route('**/rest/v1/rpc/generate_recovery_codes*', (route) => {
+    made += 1;
+    return answer(route, 200, CODES);
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: 'Screen' }).first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('famfinast:recovery-unconfirmed'))).toBeNull();
+  expect(made).toBe(0);
+});
+
+test('codes that could not be made retire nothing, and the screen does not say otherwise', async ({ page }) => {
+  await owesATick(page, MADE);
+  await codesRead(page, tenRows());
+  await page.route('**/rest/v1/rpc/generate_recovery_codes*', (route) => answer(route, 500, { message: 'Could not make them.' }));
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('no longer work')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue without codes' }).click();
+  await expect(page.getByRole('group', { name: 'Screen' }).first()).toBeVisible({ timeout: 20_000 });
 });
 
 test('Profile says how many codes are left and when they were made, and never a code', async ({ page }) => {

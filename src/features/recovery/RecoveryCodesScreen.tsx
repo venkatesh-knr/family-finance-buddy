@@ -1,16 +1,16 @@
 /**
  * "Keep these recovery codes" (vibrant-canvas.html, RecoveryCodes, phone 1; docs/design/recovery.md): ten codes, once.
  *
- * Making the set is what retires the one before, so the screen makes it when it opens and never keeps it anywhere. It says this device owes the person
- * a tick until they give one, so a tab closed without it brings a new set the next time the app opens here, which retires this one.
+ * Making the set is what retires the one before, so the screen makes it when it opens and never keeps it anywhere. Once it is made, this device owes the
+ * person a tick for that set, so a tab closed without it brings a new set the next time the app opens here, unless a later set has been made since.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { formatRecoveryCode } from '../../domain/recoveryCode.ts';
-import { recoveryFileText } from '../../domain/recoveryFlow.ts';
+import { newestSet, recoveryFileText } from '../../domain/recoveryFlow.ts';
 import { formatIsoDate, istCalendarDate } from '../../lib/dates.ts';
 import { saveFile } from '../../lib/workbookFile.ts';
-import { makeRecoveryCodes } from '../../repo/recovery.ts';
+import { listRecoveryCodes, makeRecoveryCodes } from '../../repo/recovery.ts';
 import { SignInLogo } from '../../ui/Logo.tsx';
 import { Button, Card, Loading, Problem } from '../../ui/primitives.tsx';
 import { clearUnconfirmed, markUnconfirmed } from './marks.ts';
@@ -27,29 +27,29 @@ function makeOnce(): Promise<readonly string[]> {
 
 export function RecoveryCodesScreen({
   email,
-  lastStep,
+  replacing,
   onDone,
 }: {
   email: string | null;
-  /** True straight after signing in, where this is the last thing before the app. */
-  lastStep: boolean;
+  /** True where these take the place of codes the person may already have on paper; false where they are the last step of signing in with none. */
+  replacing: boolean;
   onDone: () => void;
 }) {
   const [codes, setCodes] = useState<readonly string[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
 
-  const make = useCallback(() => {
-    markUnconfirmed(email);
+  const make = useCallback(async () => {
     setProblem(null);
-    return makeOnce().then(
-      (made) => {
-        setCodes(made);
-      },
-      (error: unknown) => {
-        setProblem(error instanceof Error ? error.message : 'The recovery codes could not be made.');
-      },
-    );
+    try {
+      const made = await makeOnce();
+      // Which set this was, for the tick still owed. Unread, the codes are shown all the same and nothing is remembered.
+      const set = await listRecoveryCodes().then(newestSet, () => null);
+      if (set !== null) markUnconfirmed(email, set.madeAt);
+      setCodes(made);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'The recovery codes could not be made.');
+    }
   }, [email]);
 
   useEffect(() => {
@@ -63,13 +63,14 @@ export function RecoveryCodesScreen({
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[420px] flex-col justify-center gap-4.5 px-[var(--gutter)] py-11">
+    <main className="codes-screen mx-auto flex min-h-screen max-w-[420px] flex-col justify-center gap-4.5 px-[var(--gutter)] py-11">
       <div className="no-print">
         <SignInLogo />
       </div>
       <Card title="Keep these recovery codes">
         <div className="flex flex-col gap-3.5">
-          <p className="note">{lastStep ? 'Shown once. Last step.' : 'Shown once. Your earlier codes no longer work.'}</p>
+          {/* Said only once a set exists: making one is what retires the last, so a set that was not made has retired nothing. */}
+          {codes !== null && <p className="note">{replacing ? 'Shown once. Your earlier codes no longer work.' : 'Shown once. Last step.'}</p>}
           <p className="text-caption">
             If you lose this phone, one of these lets you in instead of the six-digit code. Write them on paper and keep it away from the phone. Each
             works once.
@@ -80,6 +81,7 @@ export function RecoveryCodesScreen({
           {problem !== null && (
             <>
               <Problem>{problem}</Problem>
+              <p className="note">If you already have codes on paper, keep them until Profile shows the day your set was made.</p>
               <Button type="button" onClick={() => void make()}>
                 Try again
               </Button>

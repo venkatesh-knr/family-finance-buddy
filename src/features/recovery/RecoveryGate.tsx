@@ -6,14 +6,14 @@
  */
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { recoveryCodesLeft } from '../../domain/recoveryCode.ts';
-import { shouldOfferRecoveryCodes } from '../../domain/recoveryFlow.ts';
+import { newestSet, shouldOfferRecoveryCodes } from '../../domain/recoveryFlow.ts';
 import { listRecoveryCodes } from '../../repo/recovery.ts';
 import { Loading } from '../../ui/primitives.tsx';
-import { isUnconfirmed, markSecondFactorPassed, secondFactorJustPassed } from './marks.ts';
+import { clearUnconfirmed, markSecondFactorPassed, secondFactorJustPassed, unconfirmedSet } from './marks.ts';
 import { RecoveryCodesScreen } from './RecoveryCodesScreen.tsx';
 
-type View = 'checking' | 'offer' | 'new' | 'app';
+/** `first` is the last step of signing in; `replacing` and `new` both take the place of codes the person may already hold. */
+type View = 'checking' | 'first' | 'replacing' | 'new' | 'app';
 
 const NewCodes = createContext<() => void>(() => {});
 
@@ -23,22 +23,22 @@ export function useShowNewRecoveryCodes(): () => void {
 }
 
 export function RecoveryGate({ email, children }: { email: string | null; children: ReactNode }) {
-  const [view, setView] = useState<View>(() => (secondFactorJustPassed() || isUnconfirmed(email) ? 'checking' : 'app'));
+  const [view, setView] = useState<View>(() => (secondFactorJustPassed() || unconfirmedSet(email) !== null ? 'checking' : 'app'));
 
   useEffect(() => {
     if (view !== 'checking') return;
     let cancelled = false;
     void listRecoveryCodes()
-      .then(recoveryCodesLeft, () => null)
-      .then((left) => {
+      .catch(() => null)
+      .then((rows) => {
         if (cancelled) return;
-        const offer = shouldOfferRecoveryCodes({
-          unconfirmed: isUnconfirmed(email),
-          justPassedSecondFactor: secondFactorJustPassed(),
-          left,
-        });
+        const owed = unconfirmedSet(email);
+        const offer = shouldOfferRecoveryCodes({ unconfirmedSet: owed, justPassedSecondFactor: secondFactorJustPassed(), rows });
+        const left = rows === null ? 0 : (newestSet(rows)?.left ?? 0);
+        // A tick owed for a set that has since been replaced is owed for nothing.
+        if (rows !== null && !offer) clearUnconfirmed();
         markSecondFactorPassed(false);
-        setView(offer ? 'offer' : 'app');
+        setView(!offer ? 'app' : left > 0 ? 'replacing' : 'first');
       });
     return () => {
       cancelled = true;
@@ -46,11 +46,11 @@ export function RecoveryGate({ email, children }: { email: string | null; childr
   }, [view, email]);
 
   if (view === 'checking') return <Loading className="px-[var(--gutter)] py-11" />;
-  if (view === 'offer' || view === 'new') {
+  if (view === 'first' || view === 'replacing' || view === 'new') {
     return (
       <RecoveryCodesScreen
         email={email}
-        lastStep={view === 'offer'}
+        replacing={view !== 'first'}
         onDone={() => {
           setView('app');
         }}

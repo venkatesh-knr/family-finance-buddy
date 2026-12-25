@@ -8,17 +8,21 @@ import { formatRecoveryCode, isRecoveryCodeShape, normaliseRecoveryCode, type Re
 /**
  * Whether to put the codes screen in front of the app.
  *
- * `left` is null when the person's codes could not be read, and then the answer is always no: a table that is not there yet, or a network that is,
- * must never be what keeps somebody out of their own records. Otherwise: a set that was shown and never ticked as kept is replaced; and a person who
- * has just given their authenticator code, with no code left, is given a set. A session that was already open is left alone.
+ * `rows` is null when the person's codes could not be read, and then the answer is always no: a table that is not there yet, or a network that is,
+ * must never be what keeps somebody out of their own records. Otherwise: a set that was shown here and never ticked as kept is replaced, while it is
+ * still the newest set (a later one, made on another device, is left alone); and a person who has just given their authenticator code, with no code
+ * left, is given a set. A session that was already open is otherwise left alone.
  */
 export function shouldOfferRecoveryCodes(input: {
-  readonly unconfirmed: boolean;
+  /** When the set this device still owes a tick for was made, or null if it owes none. */
+  readonly unconfirmedSet: string | null;
   readonly justPassedSecondFactor: boolean;
-  readonly left: number | null;
+  readonly rows: readonly RecoveryCodeRow[] | null;
 }): boolean {
-  if (input.left === null) return false;
-  return input.unconfirmed || (input.justPassedSecondFactor && input.left === 0);
+  if (input.rows === null) return false;
+  const newest = newestSet(input.rows);
+  if (input.unconfirmedSet !== null && newest?.madeAt === input.unconfirmedSet) return true;
+  return input.justPassedSecondFactor && (newest?.left ?? 0) === 0;
 }
 
 /** What a refused code says, with the tries left before the pause when the database gave them. */
@@ -96,13 +100,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export function recoveryNotices(
   uses: readonly RecoveryUse[],
-  viewer: { readonly memberId: string; readonly isOwner: boolean },
+  /** `memberId` is null for a reader whose screen does not know it. The audit policy hands a reader who is not an owner their own rows and no other. */
+  viewer: { readonly memberId: string | null; readonly isOwner: boolean },
   dismissed: ReadonlySet<string>,
   now: Date,
 ): readonly RecoveryNotice[] {
   return uses.flatMap((use) => {
     if (now.getTime() - Date.parse(use.at) >= RECOVERY_NOTICE_DAYS * DAY_MS) return [];
-    const mine = use.memberId === viewer.memberId;
+    const mine = use.memberId === viewer.memberId || (viewer.memberId === null && !viewer.isOwner);
     if (!mine && !viewer.isOwner) return [];
     const dismissible = viewer.isOwner && !mine;
     if (dismissible && dismissed.has(use.id)) return [];

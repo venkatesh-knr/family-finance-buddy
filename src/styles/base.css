@@ -4873,15 +4873,31 @@
   min-width: 1rem;
 }
 
+/* A way on that should be seen before the way out beside it. */
+.link-strong {
+  align-self: flex-start;
+  color: var(--brass);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.security-notice {
+  padding: 0.875rem 1rem;
+}
+
 /* Printing the codes screen puts the heading, the sentence and the codes on paper, in black on white whatever the theme. */
 @media print {
   .no-print {
     display: none !important;
   }
 
-  .codes-box,
-  .codes-box code,
-  .codes-n {
-    color: #000;
+  body:has(.codes-screen),
+  .codes-screen,
+  .codes-screen * {
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #000 !important;
   }
 }

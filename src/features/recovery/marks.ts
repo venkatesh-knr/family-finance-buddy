@@ -39,17 +39,28 @@ export function secondFactorJustPassed(): boolean {
   return read(tab, PASSED) === '1';
 }
 
-/** A set of codes was shown to this account on this device and "I have kept these" has not been ticked. Names the account, so another is not asked. */
-export function markUnconfirmed(email: string | null): void {
-  write(device, UNCONFIRMED, email ?? '');
+/**
+ * A set of codes was shown to this account on this device and "I have kept these" has not been ticked. It names the account, so another is not asked,
+ * and the set by when it was made, so that only that set is ever replaced on the strength of it.
+ */
+export function markUnconfirmed(email: string | null, madeAt: string): void {
+  write(device, UNCONFIRMED, JSON.stringify({ email: email ?? '', madeAt }));
 }
 
 export function clearUnconfirmed(): void {
   write(device, UNCONFIRMED, null);
 }
 
-export function isUnconfirmed(email: string | null): boolean {
-  return read(device, UNCONFIRMED) === (email ?? '');
+/** When the set this account owes a tick for on this device was made, or null. */
+export function unconfirmedSet(email: string | null): string | null {
+  try {
+    const mark: unknown = JSON.parse(read(device, UNCONFIRMED) ?? 'null');
+    if (typeof mark !== 'object' || mark === null) return null;
+    const { email: who, madeAt } = mark as { email?: unknown; madeAt?: unknown };
+    return who === (email ?? '') && typeof madeAt === 'string' ? madeAt : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A recovery code has just been accepted, and this many are left: what the "Code accepted" screen is drawn from, across a redraw or a reload. */
