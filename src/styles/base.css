@@ -4893,10 +4893,15 @@
     display: none !important;
   }
 
+  /* Nothing is filled and the page is read as light, so the ground is the paper itself. A dark page keeps a dark canvas otherwise. */
+  html:has(.codes-screen) {
+    color-scheme: light !important;
+  }
+
   body:has(.codes-screen),
   .codes-screen,
   .codes-screen * {
-    background: #fff !important;
+    background: transparent !important;
     box-shadow: none !important;
     color: #000 !important;
   }

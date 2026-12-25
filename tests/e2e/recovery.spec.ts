@@ -59,6 +59,17 @@ test('a set that was never ticked as kept is made again, and Done waits for the 
   expect((await download).suggestedFilename()).toBe('famfinast-recovery-codes.txt');
   await expect(done).toBeDisabled();
 
+  // Printed from the dark theme, it is still black on the paper: nothing filled, and no dark canvas behind it.
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  const printed = await page.evaluate(() => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector) as Element);
+    return { scheme: style('html').colorScheme, ground: style('body').backgroundColor, ink: style('.codes-box li').color };
+  });
+  expect(printed).toEqual({ scheme: 'light', ground: 'rgba(0, 0, 0, 0)', ink: 'rgb(0, 0, 0)' });
+  await expect(page.getByRole('button', { name: 'Download' })).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath('recovery-printed.png'), fullPage: true });
+  await page.emulateMedia({ media: 'screen', colorScheme: null });
+
   // At the boards' width the ten sit two across and the page does not scroll sideways.
   await page.setViewportSize({ width: 375, height: 812 });
   const lefts = await page.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem').evaluateAll((items) => items.map((li) => li.getBoundingClientRect().left));
