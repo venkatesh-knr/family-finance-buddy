@@ -42,6 +42,19 @@ const PHRASES: Record<string, Partial<Record<ActivityAction, string>>> = {
   user_account: { insert: 'Created an account', update: 'Updated an account', delete: 'Removed an account' },
 };
 
+/** A recovery event says which it was in its snapshot, not in its action: every one of them is a row added (docs/design/recovery.md, RC-I12). */
+const RECOVERY_PHRASES: Readonly<Record<string, string>> = {
+  recovery_codes_generated: 'Made recovery codes',
+  recovery_codes_retired: 'Retired recovery codes',
+  recovery_code_used: 'Used a recovery code',
+  recovery_code_refused: 'Entered a wrong recovery code',
+  recovery_locked: 'Recovery codes paused after wrong tries',
+};
+
+export function recoveryPhrase(event: unknown): string {
+  return (typeof event === 'string' ? RECOVERY_PHRASES[event] : undefined) ?? 'Recovery codes';
+}
+
 /** A phrase that reads as a fragment when nothing follows it, and what to say then. */
 const ALONE: Readonly<Record<string, string>> = {
   'Set the terms': "Set a deposit's terms",

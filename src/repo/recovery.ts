@@ -88,7 +88,7 @@ export function refusalFrom(body: unknown): RecoveryRefused | null {
  * gone and the next step is enrolling a new one, which is what signing in does for anybody with none; how many codes are left comes back, since the
  * session is at the first level and cannot read the table itself. A refusal is a `RecoveryRefused`, with the tries left or the time the pause ends.
  */
-export async function useRecoveryCode(code: string): Promise<{ readonly left: number }> {
+export async function spendRecoveryCode(code: string): Promise<{ readonly left: number }> {
   const { data, error } = await supabase().functions.invoke<{ ok?: boolean; left?: number; error?: string }>('recover-sign-in', { body: { code } });
 
   if (error !== null) {
@@ -103,4 +103,23 @@ export async function useRecoveryCode(code: string): Promise<{ readonly left: nu
     throw refusalFrom(data) ?? new Error('Could not use that code.');
   }
   return { left: data.left };
+}
+
+/** One use of a code, as the audit log records it (RC-I12). Only the person it is about and the household's owners are given the row. */
+export async function listRecoveryUses(
+  householdId: string,
+  since: string,
+): Promise<readonly { readonly id: string; readonly memberId: string; readonly at: string }[]> {
+  const { data, error } = await supabase()
+    .from('audit_log')
+    .select('id, at, member_id')
+    .eq('household_id', householdId)
+    .eq('entity', 'recovery_event')
+    .eq('after->>event', 'recovery_code_used')
+    .gte('at', since)
+    .order('at', { ascending: false });
+  if (error !== null) throw new Error(error.message);
+  return (data as { id: unknown; at: unknown; member_id: unknown }[]).flatMap((row) =>
+    typeof row.at === 'string' && typeof row.member_id === 'string' ? [{ id: String(row.id), memberId: row.member_id, at: row.at }] : [],
+  );
 }

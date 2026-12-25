@@ -280,6 +280,16 @@ export async function totpStatus(): Promise<TotpStatus> {
   return { enrolled: factor !== undefined, since: factor?.created_at ?? null };
 }
 
+/**
+ * Read the session again from the server, after something outside this browser has changed the account: a recovery code having removed the
+ * authenticator. If the session is no longer good the person is signed out, and signing in with the password leads to the same place.
+ */
+export async function refreshSignIn(): Promise<void> {
+  const client = supabase();
+  const { error } = await client.auth.refreshSession();
+  if (error !== null) await client.auth.signOut({ scope: 'local' });
+}
+
 export async function signOut(): Promise<void> {
   const client = supabase();
   const { error } = await client.auth.signOut();

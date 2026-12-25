@@ -44,6 +44,11 @@ setup('authenticate', async ({ page }) => {
     'E2E_EMAIL, E2E_PASSWORD and E2E_TOTP_SECRET must be set. Copy .env.e2e.example to .env.e2e — see tests/e2e/README.md.',
   ).toBeTruthy();
 
+  // An account with no recovery codes is given a set as soon as its authenticator code is accepted. A set made here would be seen by nobody and
+  // would count as kept, so the suite's account must never get one: the read that decides it is refused, and the app then carries on as it does when
+  // the codes cannot be read (docs/design/recovery.md: the suite's saved sign-in is not disturbed).
+  await page.route('**/rest/v1/recovery_code*', (route) => route.abort());
+
   await page.goto('/');
 
   await page.getByLabel('Email', { exact: true }).fill(email!);

@@ -28,6 +28,7 @@ import { MoreScreen } from './MoreScreen.tsx';
 import { ProfileScreen } from '../features/profile/ProfileScreen.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { SignInScreen } from '../features/auth/SignInScreen.tsx';
+import { RecoveryGate } from '../features/recovery/RecoveryGate.tsx';
 import { currentAuthState, signOut, subscribeToAuth, type AuthState } from '../repo/auth.ts';
 import { isConfigured } from '../repo/client.ts';
 import { Card, EyeIcon, Problem } from '../ui/primitives.tsx';
@@ -141,6 +142,7 @@ export function App() {
   }
 
   return (
+    <RecoveryGate email={auth.email}>
     <HouseholdProvider>
       <ScopeProvider>
       <SignedIn
@@ -159,6 +161,7 @@ export function App() {
       />
       </ScopeProvider>
     </HouseholdProvider>
+    </RecoveryGate>
   );
 }
 

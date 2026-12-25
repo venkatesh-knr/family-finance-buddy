@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   beginTotpEnrolment,
+  refreshSignIn,
   signInWithPassword,
   signOut,
   verifyTotpCode,
@@ -19,10 +20,27 @@ import {
 import { createAccountFromInvite } from '../../repo/invites.ts';
 import { SignInLogo } from '../../ui/Logo.tsx';
 import { Button, Card, Field, PasswordField, Problem } from '../../ui/primitives.tsx';
+import { codeAcceptedLeft, markCodeAccepted, markSecondFactorPassed } from '../recovery/marks.ts';
+import { CodeAccepted, UseRecoveryCode } from './RecoverySignIn.tsx';
 
 export function SignInScreen({ stage, email }: { stage: AuthStage; email: string | null }) {
+  // Held here and in the tab, so the screen that says a code was accepted outlasts the session being read again under it.
+  const [accepted, setAccepted] = useState<number | null>(codeAcceptedLeft);
+
+  if (stage !== 'signed-out' && accepted !== null) {
+    return (
+      <CodeAccepted
+        left={accepted}
+        onContinue={async () => {
+          await refreshSignIn();
+          markCodeAccepted(null);
+          setAccepted(null);
+        }}
+      />
+    );
+  }
   if (stage === 'needs-totp-enrolment') return <EnrolTotp email={email} />;
-  if (stage === 'needs-totp-code') return <PresentCode email={email} />;
+  if (stage === 'needs-totp-code') return <PresentCode email={email} onRecovered={setAccepted} />;
   return <PasswordForm />;
 }
 
@@ -291,7 +309,18 @@ function EnrolTotp({ email }: { email: string | null }) {
   );
 }
 
-function PresentCode({ email }: { email: string | null }) {
+function PresentCode({ email, onRecovered }: { email: string | null; onRecovered: (left: number) => void }) {
+  const [recovering, setRecovering] = useState(false);
+  if (recovering) {
+    return (
+      <UseRecoveryCode
+        onBack={() => {
+          setRecovering(false);
+        }}
+        onAccepted={onRecovered}
+      />
+    );
+  }
   return (
     <Frame
       title="Authenticator code"
@@ -299,7 +328,16 @@ function PresentCode({ email }: { email: string | null }) {
     >
       <div className="flex flex-col gap-3.5">
         <CodeForm submitLabel="Sign in" />
-        <SignOutLink />
+        <button
+          type="button"
+          className="note self-start underline"
+          onClick={() => {
+            setRecovering(true);
+          }}
+        >
+          Lost your phone? Use a recovery code
+        </button>
+        <SignOutLink label="Not you? Sign out" />
       </div>
     </Frame>
   );
@@ -356,8 +394,11 @@ function CodeForm({ factorId, submitLabel }: { factorId?: string; submitLabel: s
       setBusy(true);
       setProblem(null);
       try {
+        // Before the check, not after: the app redraws as soon as the code is accepted.
+        markSecondFactorPassed(true);
         await verifyTotpCode(code, factorId);
       } catch (error) {
+        markSecondFactorPassed(false);
         setProblem(error instanceof Error ? error.message : 'That code was not accepted.');
       } finally {
         setBusy(false);
@@ -389,7 +430,7 @@ function CodeForm({ factorId, submitLabel }: { factorId?: string; submitLabel: s
   );
 }
 
-function SignOutLink() {
+function SignOutLink({ label = 'Sign out and start again' }: { label?: string }) {
   return (
     <button
       type="button"
@@ -398,7 +439,7 @@ function SignOutLink() {
         void signOut();
       }}
     >
-      Sign out and start again
+      {label}
     </button>
   );
 }
