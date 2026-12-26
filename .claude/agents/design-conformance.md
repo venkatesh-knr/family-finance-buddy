@@ -52,6 +52,8 @@ When two documents disagree, this is the order. Say which one you applied.
    grid; **decided by the owner on 29 November 2026, every question in its section 9 answered, and built in the slices of its section 10**, so read `docs/build-plan.md` and `conformance.md` for which are built),
    `docs/design/advance-tax.md` (the advance tax a member has paid and the instalments due, slice 6c of the Calendar; **written 6 December 2026 and proposed: its section 9 awaits the owner's answers, so its recommendations are not yet requirements**; not built),
    `docs/design/gold.md` (the gold kind and the jeweller's gold savings scheme; not built),
+   `docs/design/investments.md` (a member's own holdings as one file, US ETFs from INDmoney and ICICI Direct shares; approved by
+   the owner on 26 December 2026 and **not built**, so read `conformance.md` for which parts are),
    `docs/design/detail-level.md` (the per-viewer detail preference) and
    `docs/design/holdings.md` (how Holdings lists, groups, filters and opens a
    holding), `docs/design/goals.md` (what a household is saving for, replacing the earmark; not built, step 9) and

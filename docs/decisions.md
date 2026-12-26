@@ -730,3 +730,17 @@ The plan for v0.4 to v0.7 is `docs/roadmap.md`: an external review of 7 December
 - **`docs/design/goals.md` is amended:** "FIRE becomes Goals" is now "FIRE becomes Plan, with Goals inside it", and loans move to Wealth › Debt.
 - **Declined, and not to be built:** a document vault or any file or attachment storage; bank or broker credentials; any cloud AI service; a single composite "financial health score"; renaming Overview to Home.
 - **Still defaults, to be confirmed before the slice that needs them:** the backup storage (encrypted dumps in a private GitHub repository for 30 days plus a monthly offline copy kept by the owner, before 4.5); account recovery (one-time recovery codes and a partner able to re-issue an invite, before 4.6's code); the release order; budgets (household first); in-app notifications only until the phone app; the old and new tax regimes side by side only after a CA checks the 80C and 80D caps; and stage 7 (real data) starting only after the v0.4 gate.
+
+## The investments track (26 December 2026, the owner)
+
+The plan is `docs/design/investments.md`. All nine as recommended.
+
+1. **No tick box for household-owned holdings:** there are none. The file holds the signed-in member's own holdings.
+2. **Your own private holdings are in your own file,** and the preview says how many. Another member's never appear.
+3. **A contributor may download their own holdings file, and no other file** (`export-redesign.md` XR-I11).
+4. **The export is written to the audit log by a security-definer function,** as recovery events are, and `CLAUDE.md` is reworded to allow it.
+5. **AMFI code and exchange stay null in version 1;** the ISIN identifies a fund.
+6. **Purchases with no statement to check against are complete,** with "not checked against a statement" in the preview.
+7. **A ninth decimal in a stated count is rounded to 8 places and said.** A purchase with 9 places is refused.
+8. **The member confirms which US tickers are ETFs,** ticked beforehand only where INDmoney's own name says "ETF".
+9. **Order: A, C, B,** because B waits for the owner's file.
