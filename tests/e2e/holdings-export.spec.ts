@@ -90,6 +90,8 @@ test('IV-I8 — a contributor can download this file and is offered no other', a
   await expect(page.getByRole('button', { name: /Download a complete backup/ })).toHaveCount(0);
   await page.goto('/#/reports');
   await expect(page.getByRole('button', { name: /Download (a report|the template)/ })).toHaveCount(0);
+  // A membership read still on its way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('with nothing of one’s own, it says so and offers no download', async ({ page }) => {

@@ -11,8 +11,8 @@ const LABELS: Readonly<Record<string, string>> = { deposit: 'Deposits, bonds', b
 export function leftOutRows(leftOut: readonly { readonly kind: string; readonly reason: string }[]): readonly LeftOutRow[] {
   const rows = new Map<string, LeftOutRow>();
   for (const entry of leftOut) {
-    // A kind that is a market investment is left out only for its currency.
-    const label = LABELS[entry.kind] ?? 'In another currency';
+    // A market holding is left out only for its currency, a gold ETF or fund among them.
+    const label = entry.reason === 'Not a market investment' ? (LABELS[entry.kind] ?? 'Other') : 'In another currency';
     const found = rows.get(label);
     rows.set(label, { label, reason: entry.reason, count: (found?.count ?? 0) + 1 });
   }

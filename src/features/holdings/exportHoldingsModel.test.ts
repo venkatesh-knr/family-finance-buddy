@@ -10,13 +10,14 @@ describe('what the export preview says', () => {
       { kind: 'gold', reason: 'Not a market investment' },
       { kind: 'other', reason: 'Not a market investment' },
       { kind: 'equity', reason: 'Not an Indian or US market holding' },
+      { kind: 'gold', reason: 'Not an Indian or US market holding' },
     ]);
     expect(rows).toEqual([
       { label: 'Deposits, bonds', reason: 'Not a market investment', count: 2 },
       { label: 'PPF, EPF, NPS', reason: 'Not a market investment', count: 1 },
       { label: 'Physical gold', reason: 'Not a market investment', count: 1 },
       { label: 'Other', reason: 'Not a market investment', count: 1 },
-      { label: 'In another currency', reason: 'Not an Indian or US market holding', count: 1 },
+      { label: 'In another currency', reason: 'Not an Indian or US market holding', count: 2 },
     ]);
   });
 

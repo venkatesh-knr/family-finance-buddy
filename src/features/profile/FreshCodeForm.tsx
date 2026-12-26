@@ -12,6 +12,7 @@ export function FreshCodeForm({
   hint,
   submitLabel,
   cancelLabel = 'Cancel',
+  cancelAsButton = false,
   onConfirmed,
   onCancel,
 }: {
@@ -19,6 +20,8 @@ export function FreshCodeForm({
   hint: string;
   submitLabel: string;
   cancelLabel?: string;
+  /** Draw Cancel as an outlined button, where a board does. */
+  cancelAsButton?: boolean;
   onConfirmed: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -61,7 +64,7 @@ export function FreshCodeForm({
         <Button type="submit" disabled={busy || code.length !== 6}>
           {busy ? 'Checking…' : submitLabel}
         </Button>
-        <button type="button" className="note underline" onClick={onCancel}>
+        <button type="button" className={cancelAsButton ? 'btn btn-quiet' : 'note underline'} onClick={onCancel}>
           {cancelLabel}
         </button>
       </div>

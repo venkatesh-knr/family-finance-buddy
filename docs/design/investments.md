@@ -23,7 +23,7 @@ guesswork. No US gains tax, no advice, and no link to any other app.
 | First-in-first-out lots still held | Built, with units and cost left in each lot | `src/domain/lots.ts` |
 | Do purchases add up to what is held? | Built where a statement gives a count (`complete`, `short`, `over`); otherwise `unstated` | `src/domain/position.ts` |
 | Household-owned holdings | Do not exist. Every holding belongs to one member; `visibility` says who sees it | `20260905120000_instrument_holding.sql` |
-| Export recorded in the audit log | Not built, for any export | `src/features/reports/runExport.ts` |
+| Export recorded in the audit log | Built for the holdings file only; not for the backup or the report | `src/features/reports/runExport.ts` |
 | AMFI code, exchange | Not stored. Funds are priced by ISIN | `supabase/functions/_shared/amfi.ts` |
 | Gold ETFs and gold funds | Kind `gold` with a form, so they are told apart from physical gold | `gold.md` GD-I1 |
 | INDmoney import | Every ticker is recorded as a share; neither of its files has a type column | `src/domain/broker/indmoney.ts` |

@@ -18,7 +18,7 @@ interface Read {
   readonly leftOut: readonly { readonly kind: string; readonly reason: string }[];
 }
 
-function Row({ label, sub, value }: { label: string; sub?: ReactNode; value?: number }) {
+function Row({ label, sub, value }: { label: string; sub?: ReactNode; value?: number | string }) {
   return (
     <li className="setrow !px-0">
       <span className="setrow-text">
@@ -34,7 +34,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="card" aria-label={title}>
       <h3 className="card-title font-sans mb-1.5">{title}</h3>
-      <ul>{children}</ul>
+      <ul className="[&>li+li]:[border-top:1px_solid_var(--line)]">{children}</ul>
     </section>
   );
 }
@@ -62,13 +62,13 @@ export function ExportHoldings({ householdId, onBack }: { householdId: string; o
     };
   }, [householdId]);
 
-  // Each step takes the place of the last, so the focus is brought to its heading.
+  // Each step takes the place of the last, so the focus is brought to its heading; the confirm step's is on the code field.
   useEffect(() => {
-    heading.current?.focus();
+    if (step !== 'confirm') heading.current?.focus();
   }, [step]);
 
   const nothing = read !== null && read.preview.total === 0;
-  const title = nothing ? 'Nothing to export' : step === 'preview' ? 'Check what goes in the file' : step === 'confirm' ? 'Confirm it is you' : 'Saved';
+  const title = nothing ? 'Nothing to export' : step === 'preview' ? 'Check what goes in the file' : step === 'confirm' ? 'Confirm it is you' : 'Done';
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -109,7 +109,7 @@ export function ExportHoldings({ householdId, onBack }: { householdId: string; o
             >
               Next
             </Button>
-            <button type="button" className="note underline" onClick={onBack}>
+            <button type="button" className="btn btn-quiet" onClick={onBack}>
               Cancel
             </button>
           </div>
@@ -130,6 +130,7 @@ export function ExportHoldings({ householdId, onBack }: { householdId: string; o
             hint="This takes your figures out of the app, so it asks for a fresh code first. The export is noted in your activity."
             submitLabel="Download"
             cancelLabel="Back"
+            cancelAsButton
             onConfirmed={async () => {
               const saved = await runHoldingsExport(householdId);
               setFilename(saved.filename);
@@ -144,10 +145,13 @@ export function ExportHoldings({ householdId, onBack }: { householdId: string; o
 
       {step === 'done' && (
         <>
-          <p className="text-caption" role="status" data-testid="holdings-saved">
-            <b className="break-all">{filename}</b> is in your downloads.
-          </p>
-          <p className="note">Anyone who opens it can read what you hold and what it cost. Keep it as you would a statement.</p>
+          <section className="card" aria-label="Saved">
+            <h3 className="card-title font-sans mb-1.5">Saved</h3>
+            <p className="text-caption" role="status" data-testid="holdings-saved">
+              <b className="break-all">{filename}</b> is in your downloads.
+            </p>
+            <p className="note mt-1.5">Anyone who opens it can read what you hold and what it cost. Keep it as you would a statement.</p>
+          </section>
           <div>
             <Button onClick={onBack}>Done</Button>
           </div>
@@ -180,6 +184,9 @@ function Preview({ read }: { read: Read }) {
               label={entry.name}
               sub={
                 <>
+                  <span className="notice-mark mr-1.5" aria-hidden="true" style={{ color: 'var(--brass)' }}>
+                    !
+                  </span>
                   <b>Check:</b> {incompleteReason(entry.reason)}
                 </>
               }
@@ -190,7 +197,7 @@ function Preview({ read }: { read: Read }) {
       <Panel title="Also said in the file">
         {preview.noIsin.length > 0 && <Row label="No ISIN" sub={`${preview.noIsin.join(', ')}. The file says so, with a blank.`} value={preview.noIsin.length} />}
         {preview.unchecked > 0 && <Row label="Not checked against a statement" sub="The purchases are as recorded; no statement gives a count." value={preview.unchecked} />}
-        <Row label="No AMFI code or exchange" sub="The app does not keep these." />
+        <Row label="No AMFI code or exchange" sub="The app does not keep these." value="All" />
       </Panel>
       {left.length > 0 && (
         <Panel title="Left out">

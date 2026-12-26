@@ -225,6 +225,15 @@ describe('IV-I5 — only active holdings with units held are listed, by kind', (
     expect(made.preview).toMatchObject({ total: 5, stock: 1, mutualFund: 2, etf: 2, goldFunds: 1 });
   });
 
+  it('does not list sold gold or a repaid bond as left out', () => {
+    const made = build({
+      holdings: [holding('h1', { instrument: instrument({ kind: 'gold', goldForm: 'physical' }) }), holding('h2', { instrument: instrument({ kind: 'bond' }) })],
+      lots: [lot('h1', 'l1', '2025-01-01', '10', 100), lot('h2', 'l2', '2025-01-01', '1', 100)],
+      disposals: [sale('h1', 's1', '2025-02-01', '10', 100), sale('h2', 's2', '2025-02-01', '1', 100)],
+    });
+    expect(made.file.left_out).toEqual([]);
+  });
+
   it('leaves out an archived holding and one sold down to nothing, without listing them anywhere', () => {
     const made = build({
       holdings: [holding('h1', { quantity: '1', isArchived: true }), holding('h2')],

@@ -171,11 +171,12 @@ export function buildHoldingsFile(input: HoldingsInput): { readonly file: Holdin
     });
 
     const kind = kindOf(instrument);
+    // Sold down to nothing is in neither list. A retirement or other holding that never had a sale may count no units and still be held.
+    if (held <= 0n && (kind !== null || sales.length > 0)) continue;
     if (kind === null) {
       leftOut.push({ kind: instrument.kind, reason: 'Not a market investment' });
       continue;
     }
-    if (held <= 0n) continue;
     const market = instrument.currency === 'INR' ? 'IN' : instrument.currency === 'USD' ? 'US' : null;
     if (market === null) {
       leftOut.push({ kind: instrument.kind, reason: 'Not an Indian or US market holding' });
