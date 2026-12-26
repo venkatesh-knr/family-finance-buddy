@@ -53,7 +53,7 @@ When two documents disagree, this is the order. Say which one you applied.
    `docs/design/advance-tax.md` (the advance tax a member has paid and the instalments due, slice 6c of the Calendar; **written 6 December 2026 and proposed: its section 9 awaits the owner's answers, so its recommendations are not yet requirements**; not built),
    `docs/design/gold.md` (the gold kind and the jeweller's gold savings scheme; not built),
    `docs/design/investments.md` (a member's own holdings as one file, US ETFs from INDmoney and ICICI Direct shares; approved by
-   the owner on 26 December 2026 and **not built**, so read `conformance.md` for which parts are),
+   the owner on 26 December 2026 and built part by part, so read `conformance.md` for which parts are),
    `docs/design/detail-level.md` (the per-viewer detail preference) and
    `docs/design/holdings.md` (how Holdings lists, groups, filters and opens a
    holding), `docs/design/goals.md` (what a household is saving for, replacing the earmark; not built, step 9) and

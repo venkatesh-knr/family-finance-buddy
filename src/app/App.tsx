@@ -230,8 +230,12 @@ function SignedIn({
   // reaches Tax from the bar itself and has no More to go back to, so keeps the ordinary header.
   // The page that imports a broker's file is one level below Holdings, and has the same bar on a phone.
   const brokerImport = screen === 'holdings' && params.get('import') === 'broker';
+  // So is the holdings export.
+  const holdingsExport = screen === 'holdings' && params.get('export') === 'holdings';
   const subTitle = brokerImport
     ? "Import a broker's file"
+    : holdingsExport
+    ? 'Export my investments'
     : SCREENS.some(([id]) => id === 'more')
       ? ({ accounts: 'Accounts', tax: 'Tax', insurance: 'Insurance', calendar: 'Calendar', property: 'Property', reports: 'Reports', profile: 'Profile', settings: 'Settings' } as Partial<
           Record<Screen, string>
@@ -257,9 +261,9 @@ function SignedIn({
       {subTitle !== null && (
         <ScreenBar
           title={subTitle}
-          backLabel={brokerImport ? 'Holdings' : 'More'}
+          backLabel={brokerImport || holdingsExport ? 'Holdings' : 'More'}
           onBack={() => {
-            setScreen(brokerImport ? 'holdings' : 'more');
+            setScreen(brokerImport || holdingsExport ? 'holdings' : 'more');
             window.scrollTo({ top: 0 });
           }}
           privacy={privacy}
@@ -437,6 +441,11 @@ function SignedIn({
             householdId={householdId}
             filter={holdingsFilter}
             holdingId={screen === 'holding' ? (params.get('id') ?? '') : null}
+            holdingsExport={holdingsExport}
+            onHoldingsExport={(open) => {
+              setScreen('holdings', open ? { export: 'holdings' } : {});
+              window.scrollTo({ top: 0 });
+            }}
             brokerImport={brokerImport}
             onBrokerImport={(open) => {
               setScreen('holdings', open ? { import: 'broker' } : {});

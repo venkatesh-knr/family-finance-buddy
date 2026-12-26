@@ -31,6 +31,7 @@ import { ByClass, ClassHeader, FloatingAdd, GoldFacts, SetAside, TabStrip, type 
 import { othersHoldNote } from '../../app/otherMembers.ts';
 import { ScopeSwitch, useScope, whose } from '../../app/scope.tsx';
 import { BrokerImport } from './BrokerImport.tsx';
+import { ExportHoldings } from './ExportHoldings.tsx';
 import { ImportStatement } from './ImportStatement.tsx';
 import { rowFact } from './rowFact.ts';
 import { useFixedIncomeFacts } from './useFixedIncomeFacts.ts';
@@ -56,6 +57,8 @@ export function HoldingsScreen({
   holdingId,
   brokerImport,
   onBrokerImport,
+  holdingsExport,
+  onHoldingsExport,
 }: {
   privacy: boolean;
   /** For the privacy switch in a holding's own bar on a phone. */
@@ -69,6 +72,9 @@ export function HoldingsScreen({
   brokerImport: boolean;
   /** Open that page, or close it. */
   onBrokerImport: (open: boolean) => void;
+  /** Whether the export of one's own holdings is open (`#/holdings?export=holdings`); it replaces the list. */
+  holdingsExport: boolean;
+  onHoldingsExport: (open: boolean) => void;
 }) {
   const hook = useHoldings(householdId);
   const { listing, rows: allRows, loading, problem, today, paidOut, paidOutFailed } = hook;
@@ -292,6 +298,18 @@ export function HoldingsScreen({
 
   const canWrite = listing.viewer.canRecord;
 
+  // Whichever scope is set, the file is the signed-in person's own holdings.
+  if (holdingsExport && canWrite) {
+    return (
+      <ExportHoldings
+        householdId={listing.household.id}
+        onBack={() => {
+          onHoldingsExport(false);
+        }}
+      />
+    );
+  }
+
   // The page that imports a broker's file has the screen, in place of the list.
   if (brokerImport) {
     return (
@@ -377,9 +395,21 @@ export function HoldingsScreen({
     // The bottom room is the floating Add's band, so that the pill never sits over the last row.
     <div className="flex flex-col gap-2.5 pb-24">
       {/* Whose figures, and Import: the top of the screen (simple-layout.md section 2). */}
-      <div className="holdings-top">
+      <div className="holdings-top flex-wrap">
         <ScopeSwitch members={memberCount} />
         <span className="flex-1" />
+        {canWrite && (
+          <button
+            type="button"
+            className="quiet-button"
+            onClick={() => {
+              setPanel(null);
+              onHoldingsExport(true);
+            }}
+          >
+            Export
+          </button>
+        )}
         {canWrite && (
           <button
             type="button"

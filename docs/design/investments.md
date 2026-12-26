@@ -2,13 +2,13 @@
 
 <!-- invariant-prefix: IV -->
 
-**Approved by the owner, 26 December 2026. None of it is built yet.** It is a track beside `docs/roadmap.md`: it
+**Approved by the owner, 26 December 2026. Part A is built; the rest is not.** It is a track beside `docs/roadmap.md`: it
 adds to the roadmap and removes nothing from v0.4 to v0.7. The boards are `HoldingsExport` and
 `BrokerImportShareOrEtf` in `vibrant-canvas.html`. The decisions are in `docs/decisions.md`.
 
 | Part | What | State |
 | --- | --- | --- |
-| A | A member downloads their own holdings as one file | approved, not built |
+| A | A member downloads their own holdings as one file | built |
 | C | US ETFs from INDmoney, one lot per purchase | approved, not built |
 | B | ICICI Direct shares | on hold until the owner gives the file |
 
@@ -23,7 +23,7 @@ guesswork. No US gains tax, no advice, and no link to any other app.
 | First-in-first-out lots still held | Built, with units and cost left in each lot | `src/domain/lots.ts` |
 | Do purchases add up to what is held? | Built where a statement gives a count (`complete`, `short`, `over`); otherwise `unstated` | `src/domain/position.ts` |
 | Household-owned holdings | Do not exist. Every holding belongs to one member; `visibility` says who sees it | `20260905120000_instrument_holding.sql` |
-| Export recorded in the audit log | Not built, for any export | `src/features/reports/runExport.ts` |
+| Export recorded in the audit log | Built for the holdings file only; not for the backup or the report | `src/features/reports/runExport.ts` |
 | AMFI code, exchange | Not stored. Funds are priced by ISIN | `supabase/functions/_shared/amfi.ts` |
 | Gold ETFs and gold funds | Kind `gold` with a form, so they are told apart from physical gold | `gold.md` GD-I1 |
 | INDmoney import | Every ticker is recorded as a share; neither of its files has a type column | `src/domain/broker/indmoney.ts` |
@@ -90,7 +90,7 @@ never recalculated, and null when there is none. AMFI code and exchange are null
 
 **IV-I6 — A fresh code, then the audit row, then the file.** If the row cannot be written there is no file. Nothing is uploaded.
 
-**IV-I7 — The export is recorded by one security-definer function, `app.record_holdings_export`.** It records only the caller, in their own household, only with a second factor, and takes counts of rows: no figure and no name. The row is `entity` `holdings_export`, `action` `read`, the caller's `member_id`, `visibility` `personal`, so only that member can read it. Their activity reads "Exported your investments".
+**IV-I7 — The export is recorded by one security-definer function, `public.record_holdings_export`.** It records only the caller, in their own household, only with a second factor, and takes counts of rows: no figure and no name. The row is `entity` `holdings_export`, `action` `read`, the caller's `member_id`, `visibility` `personal`, so only that member can read it. Their activity reads "Exported your investments".
 
 **IV-I8 — A contributor may download their own holdings file and is offered no other file** (`export-redesign.md` XR-I11).
 
