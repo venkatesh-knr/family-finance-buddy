@@ -1,5 +1,5 @@
 /**
- * A fresh six-digit code before something that matters is done from Profile: new recovery codes, or signing the other devices out. The code is
+ * A fresh six-digit code before something that matters is done: new recovery codes, signing the other devices out, or the holdings file. The code is
  * checked first, and only then is the thing done; a failure of either is said here and the form stays.
  */
 
@@ -8,13 +8,17 @@ import { verifyTotpCode } from '../../repo/auth.ts';
 import { Button, Field, Problem } from '../../ui/primitives.tsx';
 
 export function FreshCodeForm({
+  label = 'Six-digit code',
   hint,
   submitLabel,
+  cancelLabel = 'Cancel',
   onConfirmed,
   onCancel,
 }: {
+  label?: string;
   hint: string;
   submitLabel: string;
+  cancelLabel?: string;
   onConfirmed: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -41,7 +45,7 @@ export function FreshCodeForm({
       <Field
         // Pressing the button that opened this took its place, so the focus is brought here rather than lost.
         autoFocus
-        label="Six-digit code"
+        label={label}
         hint={hint}
         inputMode="numeric"
         autoComplete="one-time-code"
@@ -58,7 +62,7 @@ export function FreshCodeForm({
           {busy ? 'Checking…' : submitLabel}
         </Button>
         <button type="button" className="note underline" onClick={onCancel}>
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </form>

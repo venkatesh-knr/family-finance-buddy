@@ -2,13 +2,13 @@
 
 <!-- invariant-prefix: IV -->
 
-**Approved by the owner, 26 December 2026. None of it is built yet.** It is a track beside `docs/roadmap.md`: it
+**Approved by the owner, 26 December 2026. Part A is built; the rest is not.** It is a track beside `docs/roadmap.md`: it
 adds to the roadmap and removes nothing from v0.4 to v0.7. The boards are `HoldingsExport` and
 `BrokerImportShareOrEtf` in `vibrant-canvas.html`. The decisions are in `docs/decisions.md`.
 
 | Part | What | State |
 | --- | --- | --- |
-| A | A member downloads their own holdings as one file | approved, not built |
+| A | A member downloads their own holdings as one file | built |
 | C | US ETFs from INDmoney, one lot per purchase | approved, not built |
 | B | ICICI Direct shares | on hold until the owner gives the file |
 
