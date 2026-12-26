@@ -90,7 +90,7 @@ never recalculated, and null when there is none. AMFI code and exchange are null
 
 **IV-I6 — A fresh code, then the audit row, then the file.** If the row cannot be written there is no file. Nothing is uploaded.
 
-**IV-I7 — The export is recorded by one security-definer function, `app.record_holdings_export`.** It records only the caller, in their own household, only with a second factor, and takes counts of rows: no figure and no name. The row is `entity` `holdings_export`, `action` `read`, the caller's `member_id`, `visibility` `personal`, so only that member can read it. Their activity reads "Exported your investments".
+**IV-I7 — The export is recorded by one security-definer function, `public.record_holdings_export`.** It records only the caller, in their own household, only with a second factor, and takes counts of rows: no figure and no name. The row is `entity` `holdings_export`, `action` `read`, the caller's `member_id`, `visibility` `personal`, so only that member can read it. Their activity reads "Exported your investments".
 
 **IV-I8 — A contributor may download their own holdings file and is offered no other file** (`export-redesign.md` XR-I11).
 
