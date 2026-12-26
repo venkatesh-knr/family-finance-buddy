@@ -2,7 +2,8 @@
  * Using a recovery code at sign-in (vibrant-canvas.html, RecoveryUseCode; docs/design/recovery.md): the form, the pause after five wrong codes, and
  * what is said once one is accepted. The password has already been checked: a code stands in for the authenticator and for nothing else.
  *
- * The board's "Sign out of all other devices first" is slice B and is not here.
+ * The board's "Sign out of all other devices first" button is not here: there is no authenticator yet to confirm with. The step is put in words,
+ * and the control is under Profile.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -111,8 +112,8 @@ export function CodeAccepted({ left, onContinue }: { left: number; onContinue: (
         </strong>
       </p>
       <ol className="list-decimal pl-5 text-caption">
-        <li>Set up the authenticator on your new phone (next screen).</li>
-        <li>If the old phone may be in someone else&rsquo;s hands, change your password under Profile.</li>
+        <li>Set up the authenticator on your new phone. You may be asked for your password again first.</li>
+        <li>If the old phone may be in someone else&rsquo;s hands, then under Profile change your password and sign out of all other devices.</li>
         <li>Make new recovery codes if you used your last few.</li>
       </ol>
       <p className="text-caption">

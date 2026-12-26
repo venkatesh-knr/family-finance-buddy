@@ -19,6 +19,7 @@ import { roleSummary } from '../../domain/access.ts';
 import { formatIsoDate, istCalendarDate } from '../../lib/dates.ts';
 import { formatMoney } from '../../lib/money.ts';
 import { passwordProblem } from '../../lib/password.ts';
+import { OtherDevicesRow } from './OtherDevicesRow.tsx';
 import { RecoveryCodesRow } from './RecoveryCodesRow.tsx';
 import { changePassword, signOut, totpStatus, verifyTotpCode, type TotpStatus } from '../../repo/auth.ts';
 import { listExpenses } from '../../repo/expenses.ts';
@@ -213,6 +214,7 @@ export function ProfileScreen({ email, householdId, privacy }: { email: string |
         )}
 
         <RecoveryCodesRow />
+        <OtherDevicesRow />
       </section>
 
       {/* How many of your entries are private, and which. */}

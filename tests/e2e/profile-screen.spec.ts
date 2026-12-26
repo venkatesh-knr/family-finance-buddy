@@ -107,5 +107,5 @@ test('recent activity names the thing: an expense just added shows as "Added an 
 
 test('Sign out is a button at the foot of the screen', async ({ page }) => {
   await onProfile(page);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 });

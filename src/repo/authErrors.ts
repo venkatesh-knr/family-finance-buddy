@@ -68,6 +68,18 @@ export function classifyMfaFailure(failure: AuthFailure): MfaFailureKind {
   return 'unknown';
 }
 
+/** Why the other devices are still signed in, said first as that: the fresh code was accepted, so the failure is not the code's. */
+export function describeSignOutOthersFailure(failure: AuthFailure): string {
+  // A server error carries the same name as a lost connection; only a request that got no answer has no status.
+  if (failure.status === undefined ? failure.name === 'AuthRetryableFetchError' : failure.status === 0) {
+    return 'The other devices were not signed out: there was no connection. Try again with a new code.';
+  }
+  if (classifyMfaFailure(failure) === 'stale-session') {
+    return 'The other devices were not signed out: your sign-in has timed out. Sign out, sign in again and try once more.';
+  }
+  return 'The other devices were not signed out. Try again with a new code.';
+}
+
 export function describeMfaFailure(failure: AuthFailure): string {
   switch (classifyMfaFailure(failure)) {
     case 'wrong-code':
