@@ -267,7 +267,7 @@ guessing.
 
 **XR-I10 — The example row and any row whose visible cells are all empty are never uploaded.** (§3)
 
-**XR-I11 — A contributor is offered no file: neither the report, nor the template, nor the complete backup.** Decided by the owner, 18 November 2026. A contributor has no Reports screen, and what a role is offered is one function. (§2, §4)
+**XR-I11 — A contributor is offered no report, template or backup; they may download their own holdings file only.** Decided by the owner, 18 November 2026: a contributor is offered none of the three. Added by the owner, 26 December 2026: their own holdings as one file (`investments.md` IV-I8, not built yet). A contributor has no Reports screen, and what a role is offered is one function. (§2, §4)
 
 **XR-I12 — The complete backup is byte-for-byte today's export** (template version 2), and upload still accepts it. (§1)
 

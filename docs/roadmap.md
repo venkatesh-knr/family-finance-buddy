@@ -124,6 +124,12 @@ nothing it shows is saved as a figure or changes a record; words describe, never
 
 ---
 
+**Investments track (beside the releases; the owner, 26 December 2026).** Three changes from `docs/design/investments.md`, one PR each:
+A, a member's own holdings as one file; C, US ETFs from INDmoney; B, ICICI Direct shares, on hold until the owner's file arrives.
+A and C are built after recovery slice B and before slices C and D. Nothing in v0.4 to v0.7 is removed or moved to another release.
+
+---
+
 ## 7. Later (not scheduled)
 
 - Stage 6: Capacitor and Tauri shells, push reminders (no amounts), biometric unlock.

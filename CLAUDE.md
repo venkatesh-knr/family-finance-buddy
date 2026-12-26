@@ -72,7 +72,10 @@ here to push what was left. The next session may be a cloud one that sees only w
   only.
 - **Every table holding household data gets its audit trigger in the same migration that
   creates the table** — never in a later one. `audit_log` is append-only: insertable by
-  trigger only, updatable by nobody, deletable by nobody. Adding one trigger to a new table
+  trigger, or by a named security-definer function that takes no figure and no name (counts of rows are
+  not figures), updatable by nobody, deletable by nobody. The named functions are
+  `app.record_recovery_event` (recovery codes) and `app.record_holdings_export` (the holdings file, not
+  built yet); a further one is the maintainer's to allow. Adding one trigger to a new table
   is trivial; retrofitting audit across a schema that already has thirty of them is a day
   nobody enjoys. The log records reads as well as writes on tables carrying personal detail,
   because section 20 shows it to members — including reads by the owner. **Two exceptions,

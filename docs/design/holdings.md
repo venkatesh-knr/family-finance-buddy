@@ -100,3 +100,9 @@ detail), and **Asset tiles not on Holdings**.
   pressed; back returns to All.
 - HD-I5: exactly one control named Add on the list.
 - HD-I6: a deposit's detail view contains no "units", "purchase" or "realised".
+
+## Export and import changes approved
+
+`investments.md` (the owner, 26 December 2026) adds **Export** beside Import on Holdings, for the signed-in
+person's own holdings, and a step in the broker import that asks which new tickers are ETFs. Neither is built
+yet; their rules are IV-I1 to IV-I13 there.

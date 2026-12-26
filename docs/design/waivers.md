@@ -94,3 +94,19 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 - RC-I8 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I9 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
 - RC-I11 — not built: the design (docs/design/recovery.md) is decided and no slice of it is started; roadmap slice 4.6 writes no code until the owner says to — 2026-12-11
+
+## investments.md
+
+- IV-I1 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I2 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I3 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I4 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I5 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I6 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I7 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I8 — not built: part A of the investments track (the holdings file) is step 2, after this document — 2026-12-26
+- IV-I9 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
+- IV-I10 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
+- IV-I11 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
+- IV-I12 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
+- IV-I13 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
