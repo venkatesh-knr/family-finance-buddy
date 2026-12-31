@@ -21,9 +21,9 @@ const all: FixFacts = {
     { id: 'h2', name: 'Gold 22K', daysOld: 9 },
   ],
   policiesWithoutRenewal: [{ id: 'p1', name: 'Family health floater' }],
-  unclosedMonths: [{ month: '2026-11', name: 'November' }],
+  unclosedMonths: [{ month: '2026-11', name: 'November', fromBalances: true }],
   importLines: [{ id: 'l1', description: 'ICICI statement, 4 Dec: ₹2,500 from a person' }],
-  cardsMissingStatement: [{ accountId: 'a1', title: 'Axis card', month: '2026-11', cycleEnds: '18 Nov' }],
+  cardsMissingStatement: [{ accountId: 'a1', title: 'Axis card', month: '2026-11', monthName: 'November' }],
 };
 
 describe('toFixList', () => {
@@ -65,7 +65,7 @@ describe('toFixList', () => {
     });
     expect(card).toMatchObject({
       headline: 'A card statement is missing',
-      detail: 'Axis card, cycle to 18 Nov. The month can close without it, with a note.',
+      detail: 'Axis card, no statement dated in November yet. The month can close without it, with a note.',
       action: { label: 'Import it', screen: 'money' },
     });
   });
@@ -92,8 +92,8 @@ describe('toFixList', () => {
           { id: 'p2', name: 'Motor' },
         ],
         unclosedMonths: [
-          { month: '2026-10', name: 'October' },
-          { month: '2026-11', name: 'November' },
+          { month: '2026-10', name: 'October', fromBalances: true },
+          { month: '2026-11', name: 'November', fromBalances: true },
         ],
       },
       {},

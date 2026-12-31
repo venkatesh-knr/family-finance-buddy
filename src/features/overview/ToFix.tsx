@@ -110,7 +110,7 @@ export function ToFixView({
           <p className="note">
             {snoozed > 0
               ? `Nothing to fix now. ${String(snoozed)} put off for a week.`
-              : 'Nothing to fix among old prices and policy renewal dates. Unclosed months, imported lines waiting for a decision and missing card statements are not listed here yet.'}
+              : 'Nothing to fix among old prices, policy renewal dates, last month’s close and card statements.'}
           </p>
         ) : (
           <>

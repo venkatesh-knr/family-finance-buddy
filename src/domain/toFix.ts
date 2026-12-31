@@ -19,15 +19,16 @@ export interface FixFacts {
   /** Live policies with no renewal date, which therefore cannot reach the Calendar. */
   readonly policiesWithoutRenewal: readonly { readonly id: string; readonly name: string }[];
   /** Finished months that have not been closed. `month` is YYYY-MM and `name` the month as said ("November"). */
-  readonly unclosedMonths: readonly { readonly month: string; readonly name: string }[];
+  readonly unclosedMonths: readonly { readonly month: string; readonly name: string; readonly fromBalances: boolean }[];
   /** Imported lines still waiting for somebody to say what they are. */
   readonly importLines: readonly { readonly id: string; readonly description: string }[];
-  /** A card whose statement for a finished cycle has not been imported. `cycleEnds` is the cycle's last day as said ("18 Nov"). */
+  /** A card waiting for its statement dated in a finished month. No cycle end is given: it is on the statement that is not in. */
   readonly cardsMissingStatement: readonly {
     readonly accountId: string;
     readonly title: string;
     readonly month: string;
-    readonly cycleEnds: string;
+    /** The month as said ("November"). */
+    readonly monthName: string;
   }[];
 }
 
@@ -100,7 +101,7 @@ export function toFixList(
       key: `month:${m.month}`,
       kind: 'month-not-closed',
       headline: `${m.name} is not closed`,
-      detail: `Spending for ${m.name} is itemised only; the close works it out from balances.`,
+      detail: m.fromBalances ? `Spending for ${m.name} is itemised only; the close works it out from balances.` : `Nobody has said what ${m.name} cost, so only what was itemised is counted.`,
       action: { label: `Close ${m.name}`, screen: 'money' },
     });
   }
@@ -120,7 +121,7 @@ export function toFixList(
       key: `card:${card.accountId}:${card.month}`,
       kind: 'card-statement',
       headline: 'A card statement is missing',
-      detail: `${card.title}, cycle to ${card.cycleEnds}. The month can close without it, with a note.`,
+      detail: `${card.title}, no statement dated in ${card.monthName} yet. The month can close without it, with a note.`,
       action: { label: 'Import it', screen: 'money' },
     });
   }
