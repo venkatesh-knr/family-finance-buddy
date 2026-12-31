@@ -237,6 +237,20 @@ export function stockRows(position: PlannedPosition): StockRow[] {
   }
   ordered.push(...buys.filter((buy) => !used.has(buy)));
 
+  // A second purchase of one day is said, or two rows alike would read as one counted twice. Only where each purchase is its own lot, which is INDmoney's.
+  const later = new Map<Listed, string>();
+  if (position.source === 'indmoney') {
+    const days = new Set<IsoDate>();
+    const again = new Set<IsoDate>();
+    for (const buy of buys) {
+      if (days.has(buy.on)) {
+        later.set(buy, again.has(buy.on) ? 'Another purchase that day' : 'A second purchase that day');
+        again.add(buy.on);
+      }
+      days.add(buy.on);
+    }
+  }
+
   return ordered.map((row) => {
     const bought = row.side === 'buy';
     const text = `${bought ? 'Bought' : 'Sold'} ${quantityText(row.quantity)} on ${formatIsoDate(row.on)} for ${cash(row.amountMinor, currency)}`;
@@ -253,7 +267,10 @@ export function stockRows(position: PlannedPosition): StockRow[] {
       }
     }
     // The commission and the pairing are two sentences under one row; a lone commission has no full stop, as the board draws it.
-    const detail = parts.length === 0 ? null : parts.length === 2 ? `${parts[0] ?? ''}. ${parts[1] ?? ''}` : (parts[0] ?? null);
+    const second = later.get(row);
+    if (second !== undefined) parts.push(second);
+    // Sentences are joined with a full stop between them; the last keeps whatever it ends with.
+    const detail = parts.length === 0 ? null : parts.map((part, at) => (at < parts.length - 1 ? part.replace(/\.$/, '') : part)).join('. ');
     return { tag: row.already ? ('already' as const) : ('writes' as const), text, detail };
   });
 }

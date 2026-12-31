@@ -76,6 +76,18 @@ describe('differingKinds', () => {
     ]);
   });
 
+  it('IV-I11 — says so of a recorded fund or other instrument too, but not of a gold ETF', () => {
+    const files = [holdings(['ZZZ', 'Sample Index ETF', 1, 100, 100])];
+    expect(differingKinds(files, recorded('USD ZZZ', 'other'))[0]?.sentence).toMatch(/^recorded as other,/);
+    expect(differingKinds(files, recorded('USD ZZZ', 'mutual_fund'))[0]?.sentence).toMatch(/^recorded as a mutual fund,/);
+    expect(differingKinds(files, recorded('USD ZZZ', 'gold'))).toEqual([]);
+  });
+
+  it('IV-I9 — says which row is a second purchase of the same day', () => {
+    const rows = buildPreview([trades('ZZZ', 'ZZZ')], none).stocks[0]?.rows ?? [];
+    expect(rows.map((row) => row.detail)).toEqual([null, 'A second purchase that day']);
+  });
+
   it('IV-I11 — says nothing where the record and the file agree', () => {
     expect(differingKinds([holdings(['ZZZ', 'Sample Index ETF', 1, 100, 100])], recorded('USD ZZZ', 'etf'))).toEqual([]);
   });

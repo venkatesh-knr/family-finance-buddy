@@ -164,14 +164,43 @@ function samePrice(costA: bigint, quantityA: bigint, costB: bigint, quantityB: b
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/**
+ * The INDmoney purchases the records already have. First each recorded lot takes one purchase of its own day, price and size, over the whole file, so the order of the rows decides nothing.
+ * A lot left over may be several purchases an earlier import merged: it takes them only where some of those still unmatched make up its units **exactly**. A smaller purchase that does not is a
+ * purchase of its own and is written.
+ */
+function alreadyIn(buys: readonly Buy[], lots: readonly ExistingLot[]): ReadonlySet<Buy> {
+  const found = new Set<Buy>();
+  const taken = new Set<string>();
+  const alike = (lot: ExistingLot, buy: Buy): boolean => !found.has(buy) && lot.acquiredOn === buy.date && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity);
+  for (const buy of buys) {
+    const lot = lots.find((each) => !taken.has(each.id) && each.quantity === buy.quantity && alike(each, buy));
+    if (lot === undefined) continue;
+    taken.add(lot.id);
+    found.add(buy);
+  }
+  const making = (from: readonly Buy[], units: bigint): Buy[] | null => {
+    if (units === 0n) return [];
+    const [head, ...rest] = from;
+    if (head === undefined) return null;
+    const withHead = head.quantity <= units ? making(rest, units - head.quantity) : null;
+    return withHead === null ? making(rest, units) : [head, ...withHead];
+  };
+  for (const lot of lots) {
+    if (taken.has(lot.id)) continue;
+    for (const buy of making(buys.filter((each) => alike(lot, each)), lot.quantity) ?? []) found.add(buy);
+  }
+  return found;
+}
+
 function planPosition(rows: readonly Row[], existing: ExistingPosition | undefined): { readonly position?: PlannedPosition; readonly refusal?: Refusal; readonly notes: PlanNote[] } {
   const first = rows[0] as Row;
   const broker = BROKER_NAME[first.source];
   const notes: PlanNote[] = [];
   const prior = existing ?? { lots: [], disposals: [] };
 
-  // Purchases: covered by a lot already held (same day, same unit price; of the same size first, else one with units to spare), else a new lot. INDmoney's are one lot for each purchase
-  // (IV-I9); Zerodha's, whose file lists a pair for each part of a purchase sold, are merged with another of the same day and price.
+  // Purchases: one already held is not written again, else it is a new lot. INDmoney's are one lot for each purchase (IV-I9, `alreadyIn`). Zerodha's, whose file lists a pair for each
+  // part of a purchase sold, are covered by a lot of the same day and price with units to spare, and merged with another of the same day and price.
   const room = new Map(prior.lots.map((lot) => [lot.id, lot.quantity] as const));
   const created: { date: IsoDate; quantity: bigint; costMinor: bigint; commissionMinor: bigint; key: string }[] = [];
   const onePerPurchase = first.source === 'indmoney';
@@ -186,12 +215,12 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
   const alreadySales: RecordedSale[] = [];
   let lotsAlready = 0;
   const buys = rows.flatMap((row) => (row.buy === null ? [] : [row.buy])).sort((a, b) => compare(a.date, b.date));
+  const merged = onePerPurchase ? alreadyIn(buys, prior.lots) : null;
   for (const buy of buys) {
     const twin = onePerPurchase ? numbered(`broker|${first.source}|${keyOf(first)}|lot|${buy.date}|${buy.quantity.toString()}|${buy.costMinor.toString()}`) : '';
-    const fits = prior.lots.filter((lot) => lot.acquiredOn === buy.date && (room.get(lot.id) ?? 0n) >= buy.quantity && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
-    const covering = fits.find((lot) => room.get(lot.id) === buy.quantity) ?? fits[0];
-    if (covering !== undefined) {
-      room.set(covering.id, (room.get(covering.id) ?? 0n) - buy.quantity);
+    const covering = merged === null ? prior.lots.find((lot) => lot.acquiredOn === buy.date && (room.get(lot.id) ?? 0n) >= buy.quantity && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity)) : undefined;
+    if (covering !== undefined || merged?.has(buy) === true) {
+      if (covering !== undefined) room.set(covering.id, (room.get(covering.id) ?? 0n) - buy.quantity);
       lotsAlready += 1;
       alreadyLots.push({ acquiredOn: buy.date, quantity: formatQuantity(buy.quantity), costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n });
       continue;

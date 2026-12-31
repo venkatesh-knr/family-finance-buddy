@@ -376,7 +376,17 @@ test('at 200% text nothing is cut off and the page does not scroll sideways', as
   test.setTimeout(240_000);
   const refusedSymbol = testName('bi-big');
   await open(page);
-  await choose(page, await exitsFile('tradewise.xlsx', exitRow(refusedSymbol, '2017-11-15', '2024-07-18', 20, 6624, 17448)), await taxFile('tax-pnl.xlsx'));
+  await choose(
+    page,
+    await exitsFile('tradewise.xlsx', exitRow(refusedSymbol, '2017-11-15', '2024-07-18', 20, 6624, 17448)),
+    await taxFile('tax-pnl.xlsx'),
+    await usHoldingsFile('holdings.xlsx', [testName('bi-big-etf'), 'A Sample Index ETF With A Long Name', 1, 100, 100]),
+  );
+  // The share-or-ETF step is on the way, and is measured too.
+  await next(page).click();
+  await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await toPreview(page);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await page.waitForTimeout(600);
@@ -417,6 +427,20 @@ test.describe('@screens', () => {
       await importNow(page);
       await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
       await shot('5-result');
+
+      // The share-or-ETF step and a preview that names an ETF (board BrokerImportShareOrEtf); nothing is imported.
+      const fund = testName('bi-shot-etf');
+      await open(page);
+      await choose(
+        page,
+        await usHoldingsFile('holdings.xlsx', [fund, `${fund} Index ETF`, '0.290149588', 100, 29.01]),
+        await tradesFile('trades.xlsx', ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker'], ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker']),
+      );
+      await next(page).click();
+      await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
+      await shot('6-share-or-etf');
+      await toPreview(page);
+      await shot('7-etf-preview');
     });
   }
 });

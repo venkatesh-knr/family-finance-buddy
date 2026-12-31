@@ -151,7 +151,8 @@ function StatedPanel({ title, lines }: { title: string; lines: readonly StatedLi
             <div key={`${line.stated.symbol}-${line.stated.isin ?? ''}`} className="broker-row">
               <div className="broker-row-line">
                 <div className="broker-row-text text-caption" style={{ color: 'var(--ink)' }}>
-                  <b className="font-semibold">{line.stated.symbol}</b> {line.stated.name !== null && line.stated.name !== line.stated.symbol && <span className="note">· {line.stated.name}</span>}
+                  <b className="font-semibold">{line.stated.symbol}</b> {line.stated.etf === true && <span className="note">· ETF </span>}
+                  {line.stated.name !== null && line.stated.name !== line.stated.symbol && <span className="note">· {line.stated.name}</span>}
                 </div>
                 <span className="broker-row-tag">{OUTCOME_TAG[line.outcome]}</span>
               </div>
@@ -181,7 +182,7 @@ const kindsIn = (files: readonly ChosenFile[]): ('holdings' | 'exits' | 'trades'
 function statedGroups(lines: readonly StatedLine[]): { title: string; lines: StatedLine[] }[] {
   const groups = [
     { title: 'Shares and ETFs', lines: lines.filter((line) => line.stated.instrument === 'equity') },
-    { title: 'US stocks', lines: lines.filter((line) => line.stated.instrument === 'us_stock') },
+    { title: lines.some((line) => line.stated.instrument === 'us_stock' && line.stated.etf === true) ? 'US stocks and ETFs' : 'US stocks', lines: lines.filter((line) => line.stated.instrument === 'us_stock') },
     { title: 'Mutual funds', lines: lines.filter((line) => line.stated.instrument === 'mutual_fund') },
   ];
   return groups.filter((group) => group.lines.length > 0);
@@ -206,7 +207,8 @@ function Differing({ items }: { items: readonly { symbol: string; sentence: stri
 
 /** The step before the preview: which of the tickers new to the records are ETFs (board BrokerImportShareOrEtf). */
 function Kinds({ asked, ticked, onToggle }: { asked: readonly TickerToAsk[]; ticked: ReadonlySet<string>; onToggle: (key: string) => void }) {
-  const preTicked = asked.filter((each) => each.ticked).map((each) => each.symbol);
+  // Only those still ticked: a sentence saying a box is ticked must stop once it is not.
+  const preTicked = asked.filter((each) => each.ticked && ticked.has(each.key)).map((each) => each.symbol);
   return (
     <>
       <p className="note">These files do not say whether each is a share or an ETF. Tick the ETFs. The rest are recorded as shares.</p>

@@ -2,7 +2,7 @@
 
 <!-- invariant-prefix: IV -->
 
-**Approved by the owner, 26 December 2026. Part A is built; the rest is not.** It is a track beside `docs/roadmap.md`: it
+**Approved by the owner, 26 December 2026. Parts A and C are built; B is not.** It is a track beside `docs/roadmap.md`: it
 adds to the roadmap and removes nothing from v0.4 to v0.7. The boards are `HoldingsExport` and
 `BrokerImportShareOrEtf` in `vibrant-canvas.html`. The decisions are in `docs/decisions.md`.
 

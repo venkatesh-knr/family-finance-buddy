@@ -64,16 +64,19 @@ export function newTickersToAsk(files: readonly ChosenFile[], held: ReadonlyMap<
     });
 }
 
-/** Instruments recorded as shares that a file calls ETFs. An import never changes one (IV-I11); this says so and where to. */
+const RECORDED: Readonly<Record<string, string>> = { equity: 'a share', mutual_fund: 'a mutual fund', other: 'other' };
+
+/** Instruments recorded as something else that a file calls ETFs (a gold ETF is recorded as gold, and is left alone). An import never changes one (IV-I11); this says so and where to. */
 export function differingKinds(files: readonly ChosenFile[], held: ReadonlyMap<string, HeldRecord>): { readonly symbol: string; readonly sentence: string }[] {
   const out = new Map<string, { symbol: string; sentence: string }>();
   for (const { read } of files) {
     if (!read.ok || read.what !== 'holdings') continue;
     for (const row of read.holdings) {
       const key = instrumentKey(row);
-      if (held.get(key)?.kind !== 'equity') continue;
+      const recordedAs = RECORDED[held.get(key)?.kind ?? ''];
+      if (recordedAs === undefined) continue;
       const said = row.etf === true ? 'Zerodha’s holdings file says ETF' : row.instrument === 'us_stock' && row.name !== null && SAYS_ETF.test(row.name) ? 'INDmoney’s name for it says ETF' : null;
-      if (said !== null) out.set(key, { symbol: row.symbol, sentence: `recorded as a share, and ${said}. Change it in Edit holding.` });
+      if (said !== null) out.set(key, { symbol: row.symbol, sentence: `recorded as ${recordedAs}, and ${said}. Change it in Edit holding.` });
     }
   }
   return [...out.values()];

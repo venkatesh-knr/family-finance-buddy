@@ -67,6 +67,27 @@ describe('one lot for each INDmoney purchase', () => {
     expect(lotsOf(plan).map((lot) => lot.key)).toEqual(['broker|indmoney|ZZZ|lot|2026-11-03|7000000|3500|2', 'broker|indmoney|ZZZ|lot|2026-11-10|7000000|3500']);
   });
 
+  const tenth: ReadonlyMap<string, ExistingPosition> = new Map([['USD ZZZ', { lots: [{ id: 'a', acquiredOn: '2026-11-03', quantity: parseQuantity('0.1'), costMinor: 5_000n }], disposals: [] }]]);
+  const small = trade({ quantity: '0.06', amountMinor: 3_000n });
+  const large = trade({ quantity: '0.1', amountMinor: 5_000n });
+
+  it.each([
+    ['the small one first', [small, large]],
+    ['the large one first', [large, small]],
+  ])('IV-I9 — writes a second, smaller purchase of the same day and price, with %s in the file', (_, trades) => {
+    expect(lotsOf(planTrades({ trades, existing: tenth })).map((lot) => lot.quantity)).toEqual(['0.06']);
+  });
+
+  it('IV-I9 — writes a smaller purchase that does not account for the whole of a recorded lot', () => {
+    expect(lotsOf(planTrades({ trades: [small], existing: tenth })).map((lot) => lot.quantity)).toEqual(['0.06']);
+  });
+
+  it('IV-I9 — adds nothing where purchases of one day and price make up a recorded lot exactly, as an earlier import merged them', () => {
+    const plan = planTrades({ trades: [trade({ quantity: '0.04', amountMinor: 2_000n }), small, trade({ quantity: '0.07', amountMinor: 3_500n })], existing: tenth });
+    expect(lotsOf(plan).map((lot) => lot.quantity)).toEqual(['0.07']);
+    expect(plan.positions[0]?.alreadyRecorded.lots).toBe(2);
+  });
+
   it('IV-I9 — matches a recorded lot of the same size before taking units from a larger one', () => {
     const existing: ReadonlyMap<string, ExistingPosition> = new Map([
       ['USD ZZZ', { lots: [{ id: 'a', acquiredOn: '2026-11-03', quantity: parseQuantity('0.1'), costMinor: 5_000n }, { id: 'b', acquiredOn: '2026-11-03', quantity: parseQuantity('0.06'), costMinor: 3_000n }], disposals: [] }],
