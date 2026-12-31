@@ -98,3 +98,9 @@ describe('a recovery event in the activity list', () => {
     expect(recoveryPhrase(undefined)).toBe('Recovery codes');
   });
 });
+
+describe('the holdings export', () => {
+  it('reads as what the member did, not as a table name', () => {
+    expect(activityPhrase('holdings_export', 'read')).toBe('Exported your investments');
+  });
+});

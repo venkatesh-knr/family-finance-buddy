@@ -104,5 +104,5 @@ detail), and **Asset tiles not on Holdings**.
 ## Export and import changes approved
 
 `investments.md` (the owner, 26 December 2026) adds **Export** beside Import on Holdings, for the signed-in
-person's own holdings, and a step in the broker import that asks which new tickers are ETFs. Neither is built
-yet; their rules are IV-I1 to IV-I13 there.
+person's own holdings, and a step in the broker import that asks which new tickers are ETFs. Export is built; the
+import step is not. Their rules are IV-I1 to IV-I13 there.

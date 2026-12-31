@@ -56,13 +56,13 @@ const CAN_WRITE: readonly string[] = ['owner', 'partner', 'contributor'];
 // quantity does not, and neither does an amount above 2^53. Casting in the
 // query makes the database hand over the decimal string it already holds, so
 // precision is never a matter of luck about magnitude.
-const HOLDING_COLUMNS =
+export const HOLDING_COLUMNS =
   'id, household_id, member_id, instrument_id, quantity::text, cost_minor::text, cost_account_id, cost_account_currency, opened_on, status, archived_at, visibility, earmark, stated_quantity::text, stated_as_at, stated_source_batch_id, stated_average_price::text, stated_average_price_currency';
 
-const INSTRUMENT_COLUMNS =
+export const INSTRUMENT_COLUMNS =
   'id, name, kind, symbol, isin, currency, exposure_currency, is_foreign_asset, scheme, status, tax_asset_class, price_source, price_external_id, retirement_type, gold_form, gold_purity';
 
-const VALUATION_COLUMNS =
+export const VALUATION_COLUMNS =
   'id, holding_id, as_of_date, quantity::text, value_minor::text, currency, source, note';
 
 export const LOT_COLUMNS =

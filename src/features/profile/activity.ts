@@ -39,6 +39,7 @@ const PHRASES: Record<string, Partial<Record<ActivityAction, string>>> = {
   invite: { insert: 'Invited', update: 'Changed an invite', delete: 'Removed an invite' },
   import_batch: { insert: 'Imported a statement', update: 'Changed an import', delete: 'Removed an import' },
   fx_rate: { insert: 'Recorded a rate', update: 'Corrected a rate', delete: 'Removed a rate' },
+  holdings_export: { read: 'Exported your investments' },
   user_account: { insert: 'Created an account', update: 'Updated an account', delete: 'Removed an account' },
 };
 
