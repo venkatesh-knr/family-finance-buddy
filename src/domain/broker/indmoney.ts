@@ -1,3 +1,4 @@
+import { formatQuantity, parseQuantity, QUANTITY_SCALE } from '../../lib/quantity.ts';
 import type { ReadSheet } from '../export/workbook.ts';
 import { costMinor, dateOf, decimalOf, pick, priceTolerance, rowsUnder, tablesIn, text, toMinor, within, type BrokerHolding, type BrokerTrade, type Parsed } from './common.ts';
 
@@ -44,13 +45,26 @@ export function parseIndmoneyHoldings(sheets: readonly ReadSheet[]): Parsed<Brok
       isin: null,
       instrument: 'us_stock',
       currency: 'USD',
-      quantity,
+      ...statedQuantity(quantity),
       averagePrice: price,
       costMinor: toMinor(invested),
       asOf,
     });
   }
   return { rows, problems };
+}
+
+const places = (decimal: string): number => (decimal.split('.')[1] ?? '').length;
+
+/**
+ * A stated count is a check and not a purchase, so one with more places than a quantity keeps is rounded half up and what the file said is kept beside it, for the preview to say
+ * (docs/design/investments.md, IV-I12).
+ */
+function statedQuantity(quantity: string): { readonly quantity: string; readonly fileQuantity?: string } {
+  if (places(quantity) <= QUANTITY_SCALE) return { quantity };
+  const [whole = '0', fraction = ''] = quantity.split('.');
+  const kept = parseQuantity(`${whole}.${fraction.slice(0, QUANTITY_SCALE)}`) + ((fraction[QUANTITY_SCALE] ?? '0') >= '5' ? 1n : 0n);
+  return { quantity: formatQuantity(kept), fileQuantity: quantity };
 }
 
 /** The date beside an `As Of Date` label, on the same row. */
@@ -101,6 +115,10 @@ export function parseIndmoneyTrades(sheets: readonly ReadSheet[]): Parsed<Broker
     const commission = decimalOf(pick(table, cells, '$ commission')) ?? '0';
     if (quantity === null || price === null || amount === null || quantity.startsWith('-')) {
       problems.push(`${where}: the ${symbol} trade on ${date} has a quantity or a value I cannot read.`);
+      continue;
+    }
+    if (places(quantity) > QUANTITY_SCALE) {
+      problems.push(`${where}: the ${symbol} trade on ${date} has a quantity with more than ${String(QUANTITY_SCALE)} decimal places, and a purchase or a sale is never rounded.`);
       continue;
     }
     if (!within(toMinor(amount), costMinor(quantity, price), priceTolerance(quantity, price))) {

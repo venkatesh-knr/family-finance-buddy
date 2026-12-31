@@ -118,7 +118,7 @@ describe('previewStated — each stated quantity with its outcome, and the figur
   it('reads the figure on record by the position’s key: its ISIN, else its symbol', () => {
     const held = new Map([
       ['INE009A01021', { lots: [], disposals: [], name: 'Infosys Ltd', stated: record('20', '2026-09-30') }],
-      ['AAPL', { lots: [], disposals: [], name: null, stated: record('2', '2026-11-19') }],
+      ['USD AAPL', { lots: [], disposals: [], name: null, stated: record('2', '2026-11-19') }],
     ]);
     const lines = previewStated([stated(), stated({ symbol: 'AAPL', isin: null, source: 'indmoney', currency: 'USD', quantity: '2' }), stated({ symbol: 'TCS', isin: 'INE467B01029' })], held);
     expect(lines.map((line) => [line.stated.symbol, line.outcome])).toEqual([

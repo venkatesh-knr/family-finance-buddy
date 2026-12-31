@@ -82,6 +82,8 @@ export interface PlannedPosition {
   readonly symbol: string;
   readonly isin: string | null;
   readonly currency: 'INR' | 'USD';
+  /** Recorded as an ETF if the import makes the instrument. */
+  readonly etf?: boolean;
   readonly lots: readonly PlannedBrokerLot[];
   readonly disposals: readonly PlannedBrokerDisposal[];
   /** Rows the file has that the household already has, and so are not written again. */
@@ -147,6 +149,13 @@ interface Row {
 
 const keyOf = (row: { readonly isin: string | null; readonly symbol: string }): string => row.isin ?? row.symbol;
 
+/**
+ * How an instrument is found among what the household holds: its ISIN, and where it has none its symbol **within its currency**, so a US ticker never meets an Indian one of the same
+ * letters (IV-I13). A row's hash is still made from `keyOf`, which names the broker already, so a file imported before is still recognised.
+ */
+export const instrumentKey = (row: { readonly isin: string | null; readonly symbol: string; readonly currency: 'INR' | 'USD' }): string =>
+  row.isin ?? (row.currency === 'USD' ? `USD ${row.symbol}` : row.symbol);
+
 /** Whether two cost figures are of the same unit price, allowing the paisa each was rounded to: the cross products differ by at most half the two quantities. */
 function samePrice(costA: bigint, quantityA: bigint, costB: bigint, quantityB: bigint): boolean {
   const gap = costA * quantityB - costB * quantityA;
@@ -161,23 +170,34 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
   const notes: PlanNote[] = [];
   const prior = existing ?? { lots: [], disposals: [] };
 
-  // Purchases: covered by a lot already held (same day, same unit price, units to spare), else one new lot, merged with another of the same day and price.
+  // Purchases: covered by a lot already held (same day, same unit price; of the same size first, else one with units to spare), else a new lot. INDmoney's are one lot for each purchase
+  // (IV-I9); Zerodha's, whose file lists a pair for each part of a purchase sold, are merged with another of the same day and price.
   const room = new Map(prior.lots.map((lot) => [lot.id, lot.quantity] as const));
-  const created: { date: IsoDate; quantity: bigint; costMinor: bigint; commissionMinor: bigint }[] = [];
+  const created: { date: IsoDate; quantity: bigint; costMinor: bigint; commissionMinor: bigint; key: string }[] = [];
+  const onePerPurchase = first.source === 'indmoney';
+  // Two rows alike in everything are two purchases, or two sales: the second and later take a number, counted over the whole file, so each keeps its key when the file is read again.
+  const counts = new Map<string, number>();
+  const numbered = (key: string): string => {
+    const at = (counts.get(key) ?? 0) + 1;
+    counts.set(key, at);
+    return at === 1 ? key : `${key}|${String(at)}`;
+  };
   const alreadyLots: RecordedLot[] = [];
   const alreadySales: RecordedSale[] = [];
   let lotsAlready = 0;
   const buys = rows.flatMap((row) => (row.buy === null ? [] : [row.buy])).sort((a, b) => compare(a.date, b.date));
   for (const buy of buys) {
-    const covering = prior.lots.find((lot) => lot.acquiredOn === buy.date && (room.get(lot.id) ?? 0n) >= buy.quantity && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
+    const twin = onePerPurchase ? numbered(`broker|${first.source}|${keyOf(first)}|lot|${buy.date}|${buy.quantity.toString()}|${buy.costMinor.toString()}`) : '';
+    const fits = prior.lots.filter((lot) => lot.acquiredOn === buy.date && (room.get(lot.id) ?? 0n) >= buy.quantity && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
+    const covering = fits.find((lot) => room.get(lot.id) === buy.quantity) ?? fits[0];
     if (covering !== undefined) {
       room.set(covering.id, (room.get(covering.id) ?? 0n) - buy.quantity);
       lotsAlready += 1;
       alreadyLots.push({ acquiredOn: buy.date, quantity: formatQuantity(buy.quantity), costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n });
       continue;
     }
-    const same = created.find((lot) => lot.date === buy.date && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
-    if (same === undefined) created.push({ date: buy.date, quantity: buy.quantity, costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n });
+    const same = onePerPurchase ? undefined : created.find((lot) => lot.date === buy.date && samePrice(lot.costMinor, lot.quantity, buy.costMinor, buy.quantity));
+    if (same === undefined) created.push({ date: buy.date, quantity: buy.quantity, costMinor: buy.costMinor, commissionMinor: buy.commissionMinor ?? 0n, key: twin });
     else {
       same.quantity += buy.quantity;
       same.costMinor += buy.costMinor;
@@ -187,16 +207,17 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
 
   // Sales: one already recorded on the same day for the same units and proceeds is not written again.
   const used = new Set<string>();
-  const newSales: Sell[] = [];
+  const newSales: (Sell & { readonly key: string })[] = [];
   let salesAlready = 0;
   const sells = rows.flatMap((row) => (row.sell === null ? [] : [row.sell])).sort((a, b) => compare(a.date, b.date) || compare(a.entryDate ?? '', b.entryDate ?? ''));
   for (const sell of sells) {
+    const key = numbered(`broker|${first.source}|${keyOf(first)}|sale|${sell.date}|${sell.entryDate ?? ''}|${sell.quantity.toString()}|${sell.proceedsMinor.toString()}`);
     const recorded = prior.disposals.find((each) => !used.has(each.id) && each.disposedOn === sell.date && each.quantity === sell.quantity && (each.proceedsMinor - sell.proceedsMinor <= 1n && sell.proceedsMinor - each.proceedsMinor <= 1n));
     if (recorded !== undefined) {
       used.add(recorded.id);
       salesAlready += 1;
       alreadySales.push({ disposedOn: sell.date, quantity: formatQuantity(sell.quantity), proceedsMinor: sell.proceedsMinor, commissionMinor: sell.commissionMinor ?? 0n });
-    } else newSales.push(sell);
+    } else newSales.push({ ...sell, key });
   }
 
   // First in, first out over what is held and what would be written, as the app will pair them.
@@ -241,7 +262,7 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
       quantity: formatQuantity(lot.quantity),
       costMinor: lot.costMinor,
       commissionMinor: lot.commissionMinor,
-      key: `broker|${first.source}|${keyOf(first)}|lot|${lot.date}|${lot.quantity.toString()}|${lot.costMinor.toString()}`,
+      key: onePerPurchase ? lot.key : `broker|${first.source}|${keyOf(first)}|lot|${lot.date}|${lot.quantity.toString()}|${lot.costMinor.toString()}`,
       note: `${broker} ${noun}`,
     })),
     disposals: newSales.map((sale, at) => ({
@@ -250,7 +271,7 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
       proceedsMinor: sale.proceedsMinor,
       commissionMinor: sale.commissionMinor ?? 0n,
       matchedPurchase: result.parcels.find((parcel) => parcel.disposalId === saleId(sale, at))?.acquiredOn ?? null,
-      key: `broker|${first.source}|${keyOf(first)}|sale|${sale.date}|${sale.entryDate ?? ''}|${sale.quantity.toString()}|${sale.proceedsMinor.toString()}`,
+      key: sale.key,
       note: sale.entryDate === undefined ? `${broker} ${noun}` : `${broker} ${noun}, bought ${sale.entryDate}`,
     })),
     alreadyRecorded: { lots: lotsAlready, disposals: salesAlready },
@@ -262,7 +283,7 @@ function planPosition(rows: readonly Row[], existing: ExistingPosition | undefin
 
 function planRows(rows: readonly Row[], existing: ReadonlyMap<string, ExistingPosition>): PositionsPlan {
   const groups = new Map<string, Row[]>();
-  for (const row of rows) groups.set(keyOf(row), [...(groups.get(keyOf(row)) ?? []), row]);
+  for (const row of rows) groups.set(instrumentKey(row), [...(groups.get(instrumentKey(row)) ?? []), row]);
   const positions: PlannedPosition[] = [];
   const refusals: Refusal[] = [];
   const notes: PlanNote[] = [];
@@ -328,6 +349,10 @@ export interface StatedPosition {
   readonly quantity: string;
   readonly asOf: IsoDate;
   readonly averagePrice: string | null;
+  /** Recorded as an ETF if the import makes the instrument. */
+  readonly etf?: boolean;
+  /** What the file said, where the count was rounded. */
+  readonly fileQuantity?: string;
 }
 
 export function planHoldings(holdings: readonly BrokerHolding[]): { readonly stated: readonly StatedPosition[]; readonly refusals: readonly Refusal[] } {
@@ -338,7 +363,7 @@ export function planHoldings(holdings: readonly BrokerHolding[]): { readonly sta
       refusals.push({ kind: 'no_date', symbol: each.symbol });
       continue;
     }
-    stated.push({ source: each.source, symbol: each.symbol, isin: each.isin, name: each.name, instrument: each.instrument, currency: each.currency, quantity: each.quantity, asOf: each.asOf, averagePrice: each.averagePrice });
+    stated.push({ source: each.source, symbol: each.symbol, isin: each.isin, name: each.name, instrument: each.instrument, currency: each.currency, quantity: each.quantity, asOf: each.asOf, averagePrice: each.averagePrice, ...(each.etf === true ? { etf: true } : {}), ...(each.fileQuantity === undefined ? {} : { fileQuantity: each.fileQuantity }) });
   }
   return { stated, refusals };
 }

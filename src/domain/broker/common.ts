@@ -35,6 +35,10 @@ export interface BrokerHolding {
   readonly costMinor: bigint | null;
   /** The day the broker says the holding was true; null where the file does not say. */
   readonly asOf: IsoDate | null;
+  /** Set where the file itself calls it an ETF: a Zerodha holdings file, in its Sector column. */
+  readonly etf?: true;
+  /** What the file said, where `quantity` had to be rounded to the places a quantity keeps. */
+  readonly fileQuantity?: string;
 }
 
 /** A purchase or a sale at a broker, as its trade report has it. */

@@ -61,6 +61,7 @@ export function parseZerodhaHoldings(sheets: readonly ReadSheet[]): Parsed<Broke
         averagePrice: price,
         costMinor: price === null ? null : costMinor(quantity, price),
         asOf,
+        ...(/^etfs?$/i.test(text(pick(table, cells, 'sector'))) ? { etf: true as const } : {}),
       });
     }
   }

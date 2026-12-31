@@ -14,7 +14,7 @@ import { formatIsoDate, type IsoDate } from '../../lib/dates.ts';
 import { formatMoney, money } from '../../lib/money.ts';
 import { formatQuantity, formatQuantityGrouped, parseQuantity } from '../../lib/quantity.ts';
 import type { BrokerSource } from './common.ts';
-import type { ExistingPosition, PlanNote, PlannedPosition, PositionsPlan, Refusal, StatedPosition } from './plan.ts';
+import { instrumentKey, type ExistingPosition, type PlanNote, type PlannedPosition, type PositionsPlan, type Refusal, type StatedPosition } from './plan.ts';
 
 export const TAX_SUMMARY_SENTENCE = 'This is a tax summary. The app works out tax from your trades, so import the tradewise or trades file instead.';
 
@@ -45,6 +45,8 @@ export interface StatedOnRecord {
 export interface HeldRecord extends ExistingPosition {
   readonly name: string | null;
   readonly stated: StatedOnRecord | null;
+  /** The recorded instrument's kind, so a file that says otherwise can be said to. */
+  readonly kind?: string;
 }
 
 export type StatedOutcome = 'new' | 'replaces' | 'already_in' | 'older' | 'differs';
@@ -73,11 +75,9 @@ export interface StatedLine {
   readonly within?: boolean;
 }
 
-const keyOf = (row: { readonly isin: string | null; readonly symbol: string }): string => row.isin ?? row.symbol;
-
 export function previewStated(stated: readonly StatedPosition[], held: ReadonlyMap<string, HeldRecord>): StatedLine[] {
   return stated.map((each) => {
-    const record = held.get(keyOf(each));
+    const record = held.get(instrumentKey(each));
     const onRecord = record?.stated ?? null;
     let covered: bigint | null = null;
     if (record !== undefined) {
@@ -101,6 +101,12 @@ const unitsOf = (stated: StatedPosition): string => (stated.instrument === 'mutu
 
 /** What a stated line says, a sentence each: what it states, and why it is or is not written. */
 export function statedWords(line: StatedLine): string[] {
+  const { fileQuantity } = line.stated;
+  const rounded = fileQuantity === undefined ? [] : [`The file says ${fileQuantity}; kept to 8 places.`];
+  return [...outcomeWords(line), ...rounded];
+}
+
+function outcomeWords(line: StatedLine): string[] {
   const { stated, onRecord } = line;
   const units = unitsOf(stated);
   const states = `States ${quantityText(stated.quantity)} ${units} held on ${formatIsoDate(stated.asOf)}.`;
@@ -256,6 +262,7 @@ export function stockRows(position: PlannedPosition): StockRow[] {
 export function stockHeading(position: PlannedPosition, checked: boolean): string {
   const already = position.alreadyRecorded.lots + position.alreadyRecorded.disposals;
   return [
+    position.etf === true ? 'ETF' : '',
     position.lots.length > 0 ? plural(position.lots.length, 'purchase', 'purchases') : '',
     position.disposals.length > 0 ? plural(position.disposals.length, 'sale', 'sales') : '',
     already > 0 ? `${String(already)} already in` : '',
