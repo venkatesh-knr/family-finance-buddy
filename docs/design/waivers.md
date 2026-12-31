@@ -91,9 +91,9 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 ## recovery.md
 
 - RC-I7 — half built: `recover-sign-in` holds the secret key and takes no account from the caller (tested in src/repo/recoverSignIn.test.ts); the second function, `recover-with-invite`, is slice C and not started — 2026-12-22
-- RC-I8 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I9 — not built: the design (docs/design/recovery.md) awaits the owner's approval, and roadmap slice 4.6 writes no code until it has it — 2026-12-11
-- RC-I11 — not built: the design (docs/design/recovery.md) is decided and no slice of it is started; roadmap slice 4.6 writes no code until the owner says to — 2026-12-11
+- RC-I8 — not built: slice C (the owner's recovery invitation) of docs/design/recovery.md is not started — 2026-12-31
+- RC-I9 — no test says so yet: slice A moves credentials only, and nothing checks that no row of a household table is touched — 2026-12-31
+- RC-I11 — not built: slice D (the reset by email) of docs/design/recovery.md is not started — 2026-12-31
 
 ## investments.md
 

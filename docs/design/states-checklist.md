@@ -63,12 +63,12 @@ That is the minimum, and it is the whole of it.
 | Id | Gap | Size of the fix |
 |---|---|---|
 | ~~**L1**~~ | ~~Loading is announced to no one. Make it one shared piece with `role="status"`, and use it in the ten screens.~~ **Done in #282:** one `Loading` with `role="status"` in 16 files. | Small in lines, but it touches `src/ui/primitives.tsx` and ten screens, so by the project's own rule it is considerable and needs the full e2e run. |
-| **E1** | Money and Expenses have no empty state found: a household with no entries sees what? | Check on a fresh household; probably a sentence. |
-| **E2** | Tax has no empty state found for a member with no sales. | Check. |
-| **P2** | Calendar, Reports and Settings: the permission-denied wording is unchecked. | Read, then probably nothing. |
-| **R1, S1** | Reports and Settings show no loading state; they may need none (forms), or they may flash defaults before the household loads. | Check on a slow connection. |
-| **C1, C2** | Holding detail and More were not read. | Read. |
-| **S2** | Sign-in: confirm the busy state is announced and that focus moves to the error. | Check with a screen reader. |
+| ~~**E1**~~ | ~~Money and Expenses have no empty state found.~~ **Not a gap** (read again 31 December 2026): the Recent list says "Nothing recorded yet" and what to do (`RecentList.tsx`). | None. |
+| ~~**E2**~~ | ~~Tax has no empty state found for a member with no sales.~~ **Not a gap:** "Nothing was sold by … in this tax year" (`SalesCard.tsx`). | None. |
+| ~~**P2**~~ | ~~Calendar, Reports and Settings: the permission-denied wording is unchecked.~~ **Not a gap:** a contributor and a viewer have no Reports screen (XR-I11); Settings leaves out the backup row (XR-I11); Calendar lists what the policies return. | None. |
+| ~~**R1, S1**~~ | ~~Reports and Settings show no loading state.~~ Reports reads nothing before it shows, so needs none. **Settings fixed:** it said no rate was recorded before the rates had been read, and now says it is reading them. Tried with the rates held back in a browser test. | Done. |
+| ~~**C1, C2**~~ | ~~Holding detail and More were not read.~~ **Read, no gap:** a failed PPF or gold read says so, a holding not in the list says "Not here", and More shows a row's purpose until it has a figure. | None. |
+| **S2** | Sign-in: confirm the busy state is announced and that focus moves to the error. The error is `role="alert"`; the busy state is only the button's label. | Check with a screen reader, with the owner's phone tests. |
 | **A1** | The two time-series charts have one-sentence alternatives. A table behind a disclosure ("show the figures") would serve a screen-reader user and a sighted one equally. | Medium; needs a board, since it adds something to the screen. |
 | **P1** | Permission-denied wording differs per screen. | A decision for the owner: leave it, or one sentence everywhere. |
 

@@ -86,6 +86,8 @@ export function SettingsScreen({
   const [convertible, setConvertible] = useState<readonly string[]>([]);
   // A rate list that did not load is a different thing from one with nothing in it, and the screen says which.
   const [ratesFailed, setRatesFailed] = useState(false);
+  // Whose rates have been answered for. Until it is this household, an empty list says nothing about what is recorded.
+  const [ratesFor, setRatesFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (householdId === null) return;
@@ -95,6 +97,7 @@ export function SettingsScreen({
         if (live) {
           setConvertible([...new Set(rates.flatMap((r) => [r.base, r.quote]))]);
           setRatesFailed(false);
+          setRatesFor(householdId);
         }
       })
       .catch(() => {
@@ -103,6 +106,7 @@ export function SettingsScreen({
         if (live) {
           setConvertible([]);
           setRatesFailed(true);
+          setRatesFor(householdId);
         }
       });
     return () => {
@@ -159,7 +163,9 @@ export function SettingsScreen({
           <label className="setrow setrow-select">
             <span className="setrow-text">
               <span className="sk">Read amounts in</span>
-              {ratesFailed ? (
+              {ratesFor !== householdId ? (
+                <span className="sd">Reading the exchange rates…</span>
+              ) : ratesFailed ? (
                 <span className="sd">The exchange rates could not be read just now.</span>
               ) : (
                 options.length === 1 && <span className="sd">Only {base} until a rate is recorded on Overview.</span>
