@@ -56,10 +56,11 @@ function SnoozeProblems({ readFailed, saveFailed }: { readFailed: boolean; saveF
 }
 
 /** On Overview: the first two and how many more, above Needs attention. Draws nothing when there is nothing to fix. */
-export function ToFixCard({ facts }: { facts: FixFacts }) {
+export function ToFixCard({ facts, unreadable }: { facts: FixFacts; unreadable: boolean }) {
   const { items, ready, readFailed, saveFailed, snooze } = useToFix(facts);
-  // A card with nothing to fix draws nothing, even when the snoozes could not be read: no figure depends on them.
-  if (items.length === 0) return null;
+  // A card with nothing to fix draws nothing, even when the snoozes could not be read: no figure depends on them. A month or card read that failed is
+  // said, since the list is then unknown and not empty.
+  if (items.length === 0 && !unreadable) return null;
   const { shown, more } = firstTwoAndCount(items);
   return (
     <Card
@@ -71,6 +72,7 @@ export function ToFixCard({ facts }: { facts: FixFacts }) {
       }
     >
       <SnoozeProblems readFailed={readFailed} saveFailed={saveFailed} />
+      {unreadable && <Problem>The month and card statements could not be read, so this list may be missing items. Reload to try again.</Problem>}
       <ul className="flex flex-col">
         {shown.map((item) => (
           <Row key={item.key} item={item} canSnooze={ready} onSnooze={(key) => void snooze(key)} />
@@ -83,18 +85,21 @@ export function ToFixCard({ facts }: { facts: FixFacts }) {
 
 /** The whole list, with how many are put off and a way back. */
 /**
- * `unreadable` is a read of what the list is made of that failed: the list is then not empty, it is unknown, and it says so. `checked` says which kinds
- * were looked at, so that an empty list never claims more than that.
+ * `unreadable` is a read of what the list is made of that failed: the list is then not empty, it is unknown, and it says so. `looked` says which kinds
+ * were checked, so that an empty list never claims more than that.
  */
 export function ToFixView({
   facts,
   loading,
   unreadable,
+  looked,
 }: {
   facts: FixFacts;
   loading: boolean;
   unreadable: boolean;
+  looked: { readonly month: boolean; readonly cards: boolean };
 }) {
+  const checked = ['old prices', 'policy renewal dates', ...(looked.month ? ['last month’s close'] : []), ...(looked.cards ? ['card statements'] : [])];
   const { items, snoozed, ready, readFailed, saveFailed, snooze } = useToFix(facts);
   return (
     <section className="flex flex-col gap-3" aria-label="To fix">
@@ -110,7 +115,7 @@ export function ToFixView({
           <p className="note">
             {snoozed > 0
               ? `Nothing to fix now. ${String(snoozed)} put off for a week.`
-              : 'Nothing to fix among old prices and policy renewal dates. Unclosed months, imported lines waiting for a decision and missing card statements are not listed here yet.'}
+              : `Nothing to fix among ${checked.slice(0, -1).join(', ')} and ${checked[checked.length - 1] ?? ''}.`}
           </p>
         ) : (
           <>

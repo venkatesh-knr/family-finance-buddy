@@ -5,7 +5,7 @@ const name = (id: string): string => (id === 'h1' ? 'Axis Bluechip · Venkatesh'
 
 describe('toFixFacts', () => {
   it('names the fund without the member and counts days from the day last read to today', () => {
-    const facts = toFixFacts({
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [
         { holdingId: 'h1', lastRead: '2026-12-02' },
@@ -21,7 +21,7 @@ describe('toFixFacts', () => {
   });
 
   it('lists live policies with no renewal date, and neither a lapsed one nor one that has a date', () => {
-    const facts = toFixFacts({
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [],
       holdingName: name,
@@ -35,7 +35,7 @@ describe('toFixFacts', () => {
   });
 
   it('leaves out a policy whose premiums have ended, which a renewal date would not put on the Calendar', () => {
-    const facts = toFixFacts({
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [],
       holdingName: name,
@@ -48,7 +48,7 @@ describe('toFixFacts', () => {
   });
 
   it('keeps the member when two holdings would otherwise have the same name', () => {
-    const facts = toFixFacts({
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [
         { holdingId: 'a', lastRead: '2026-12-02' },
@@ -61,8 +61,8 @@ describe('toFixFacts', () => {
     expect(facts.staleHoldings.map((h) => h.name)).toEqual(['Axis Bluechip · Venkatesh', 'Axis Bluechip · Asha', 'Gold 22K']);
   });
 
-  it('leaves the three kinds it cannot read empty', () => {
-    const facts = toFixFacts({ today: '2026-12-11', stale: [], holdingName: name, policies: [] });
+  it('passes the month and card facts through and keeps no imported line waiting', () => {
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] }, today: '2026-12-11', stale: [], holdingName: name, policies: [] });
     expect([facts.unclosedMonths, facts.importLines, facts.cardsMissingStatement]).toEqual([[], [], []]);
   });
 });

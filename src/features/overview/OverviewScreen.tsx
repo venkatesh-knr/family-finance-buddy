@@ -64,6 +64,7 @@ import { AssetTile } from '../../ui/AssetTile.tsx';
 import { hashFor } from '../../app/route.ts';
 import { ToFixCard } from './ToFix.tsx';
 import { toFixFacts } from './toFixFacts.ts';
+import { useToFixMoney } from './useToFixMoney.ts';
 import { kindLabel } from '../../ui/labels.ts';
 import { JoinHousehold } from '../household/JoinHousehold.tsx';
 import { ScopeSwitch, useScope, whose } from '../../app/scope.tsx';
@@ -262,10 +263,11 @@ export function OverviewScreen({
     };
   }, [planListing, valuations, fire.liquid, rates, today]);
 
-  // What To fix is made of, from what this screen has read. Stale readings and policies with no renewal date today; see toFixFacts.ts for the rest.
+  // What To fix is made of: stale readings and policies from what this screen has read, and the month and cards read apart (see toFixFacts.ts).
+  const fixMonth = useToFixMoney(listing?.household.id ?? null, listing?.viewer.role ?? null, listing?.viewer.canRecord === true, today);
   const fixFacts = useMemo(
-    () => toFixFacts({ today, stale: staleness.stale, holdingName, policies: planListing?.policies ?? [] }),
-    [today, staleness.stale, holdingName, planListing],
+    () => toFixFacts({ today, stale: staleness.stale, holdingName, policies: planListing?.policies ?? [], money: fixMonth.facts }),
+    [today, staleness.stale, holdingName, planListing, fixMonth.facts],
   );
 
   const privateLeftOut = scope === 'household' && hiddenAssets.length > 0;
@@ -1098,7 +1100,7 @@ export function OverviewScreen({
       </div>
 
       <div className="flex flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-start-5">
-        <ToFixCard facts={fixFacts} />
+        <ToFixCard facts={fixFacts} unreadable={fixMonth.failed} />
         <Card
           title="Needs attention"
           aside={

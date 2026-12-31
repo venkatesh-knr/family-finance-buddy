@@ -4,9 +4,8 @@ import { daysBetween, type IsoDate } from '../../lib/dates.ts';
 /**
  * The facts the To fix list is made of, from what Overview has already read (docs/roadmap.md slice 4.8).
  *
- * Two of the five kinds are fed today: old prices and policies with no renewal date. The other three (a month not closed, an imported line waiting
- * for a decision, a card statement missing) are read by the Money screen's own hooks and are passed in empty here until they are lifted out of it:
- * an item the list cannot see is one it does not show, and it never says there is nothing to fix for what it did not read.
+ * Old prices and policies with no renewal date come from Overview's own reads; the month and card facts are read apart (useToFixMoney.ts). Imported lines
+ * waiting for a decision are passed in empty: an import is previewed and confirmed in one go, and no line is kept waiting.
  */
 export function toFixFacts(options: {
   readonly today: IsoDate;
@@ -21,6 +20,7 @@ export function toFixFacts(options: {
     readonly isLapsed: boolean;
     readonly premiumsEndOn: IsoDate | null;
   }[];
+  readonly money: Pick<FixFacts, 'unclosedMonths' | 'cardsMissingStatement'>;
 }): FixFacts {
   // The fund and not the member, as the board names "Axis Bluechip"; but two members holding the same fund would read as one name twice, so the member stays then.
   const fundOf = (id: string): string => options.holdingName(id).split(' · ')[0] ?? 'A holding';
@@ -36,8 +36,8 @@ export function toFixFacts(options: {
     policiesWithoutRenewal: options.policies
       .filter((policy) => !policy.isLapsed && policy.renewalOn === null && (policy.premiumsEndOn === null || policy.premiumsEndOn >= options.today))
       .map((policy) => ({ id: policy.id, name: policy.name })),
-    unclosedMonths: [],
+    unclosedMonths: options.money.unclosedMonths,
     importLines: [],
-    cardsMissingStatement: [],
+    cardsMissingStatement: options.money.cardsMissingStatement,
   };
 }
