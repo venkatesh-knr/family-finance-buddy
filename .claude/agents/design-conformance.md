@@ -54,6 +54,9 @@ When two documents disagree, this is the order. Say which one you applied.
    `docs/design/gold.md` (the gold kind and the jeweller's gold savings scheme; not built),
    `docs/design/investments.md` (a member's own holdings as one file, US ETFs from INDmoney and ICICI Direct shares; approved by
    the owner on 26 December 2026 and built part by part, so read `conformance.md` for which parts are),
+   `docs/design/recovery.md` (account recovery, decided by the owner on 11 December 2026 and built slice by slice: the recovery codes
+   and signing out of other devices are built, the owner's recovery invitation and the reset by email are not; read `conformance.md`
+   for which are; its rules are `RC-…`),
    `docs/design/detail-level.md` (the per-viewer detail preference) and
    `docs/design/holdings.md` (how Holdings lists, groups, filters and opens a
    holding), `docs/design/goals.md` (what a household is saving for, replacing the earmark; not built, step 9) and
@@ -136,7 +139,6 @@ document is in neither this list nor the text above.
 - `build-plan.html` — a rendered presentation of `docs/build-plan.md`, on the same terms.
 - `data-residency.md` — a reference recording where household data lives and the alternatives set aside. It states no requirement and carries no invariant IDs.
 - `trust-and-security.md` — a backlog of confidence-raising enhancements within the current design. Nothing in it is scheduled; an item becomes a specification when it is planned into `docs/build-plan.md`.
-- `recovery.md` — the design for account recovery, decided by the owner on 11 December 2026 but **not built**: no slice of it has been started. Until a slice is begun it is a plan and not a requirement on the code; when one is, its invariants (RC-I1 to RC-I12) are read as rules and it moves into the order of authority.
 - `states-checklist.md` — a working list of the loading, empty, error and permission-denied states of every screen and the text alternatives of its charts, with the gaps found. It is an audit of the code and not a requirement on it, and carries no invariant IDs; where it and a design document differ, the design document is right.
 - `icon-concepts.html` — concepts for the app's own icon, not for the asset-class tiles (`icons.md` says so). A palette reference that `scripts/check-design-tokens.mjs` compares, and not a specification of any screen.
 <!-- authority-exclusions:end -->
