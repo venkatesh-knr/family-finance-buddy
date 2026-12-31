@@ -77,3 +77,21 @@ test('the placeholder cards are gone', async ({ page }) => {
   await expect(page.getByText('Spending plan', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Not here yet', { exact: true })).toHaveCount(0);
 });
+
+test('Settings does not say no rate is recorded before the rates have been read', async ({ page }) => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/rest/v1/fx_rate*', async (route) => {
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/#settings');
+  await expect(page.getByRole('combobox', { name: 'Read amounts in' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Reading the exchange rates…')).toBeVisible();
+  await expect(page.getByText(/until a rate is recorded/)).toHaveCount(0);
+  answer();
+  await expect(page.getByText(/until a rate is recorded/)).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
