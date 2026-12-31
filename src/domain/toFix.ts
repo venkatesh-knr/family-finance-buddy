@@ -19,7 +19,7 @@ export interface FixFacts {
   /** Live policies with no renewal date, which therefore cannot reach the Calendar. */
   readonly policiesWithoutRenewal: readonly { readonly id: string; readonly name: string }[];
   /** Finished months that have not been closed. `month` is YYYY-MM and `name` the month as said ("November"). */
-  readonly unclosedMonths: readonly { readonly month: string; readonly name: string; readonly fromBalances: boolean }[];
+  readonly unclosedMonths: readonly { readonly month: string; readonly name: string; readonly fromBalances: boolean; readonly stated: boolean }[];
   /** Imported lines still waiting for somebody to say what they are. */
   readonly importLines: readonly { readonly id: string; readonly description: string }[];
   /** A card waiting for its statement dated in a finished month. No cycle end is given: it is on the statement that is not in. */
@@ -29,6 +29,8 @@ export interface FixFacts {
     readonly month: string;
     /** The month as said ("November"). */
     readonly monthName: string;
+    /** An owner or a partner: the only ones who may close a month without a card (card-cycles.md 2.4). */
+    readonly mayCloseWithout: boolean;
   }[];
 }
 
@@ -101,7 +103,11 @@ export function toFixList(
       key: `month:${m.month}`,
       kind: 'month-not-closed',
       headline: `${m.name} is not closed`,
-      detail: m.fromBalances ? `Spending for ${m.name} is itemised only; the close works it out from balances.` : `Nobody has said what ${m.name} cost, so only what was itemised is counted.`,
+      detail: !m.fromBalances
+        ? `Nobody has said what ${m.name} cost, so only what was itemised is counted.`
+        : m.stated
+          ? `${m.name} has a stated figure; the close from balances replaces it.`
+          : `Spending for ${m.name} is itemised only; the close works it out from balances.`,
       action: { label: `Close ${m.name}`, screen: 'money' },
     });
   }
@@ -121,7 +127,7 @@ export function toFixList(
       key: `card:${card.accountId}:${card.month}`,
       kind: 'card-statement',
       headline: 'A card statement is missing',
-      detail: `${card.title}, no statement dated in ${card.monthName} yet. The month can close without it, with a note.`,
+      detail: `${card.title}, no statement dated in ${card.monthName} yet.${card.mayCloseWithout ? ' The month can close without it, with a note.' : ''}`,
       action: { label: 'Import it', screen: 'money' },
     });
   }

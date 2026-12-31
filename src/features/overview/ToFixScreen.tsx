@@ -6,7 +6,7 @@ import { useOverviewData } from './useOverviewData.ts';
 import { useToFixMoney } from './useToFixMoney.ts';
 
 /**
- * The whole To fix list, at `#/overview?view=to-fix` (docs/roadmap.md slice 4.8). It reads what Overview reads and nothing more, so the two cannot
+ * The whole To fix list, at `#/overview?view=to-fix` (docs/roadmap.md slice 4.8). It reads what Overview reads, the month and card facts included, so the two cannot
  * disagree about what is wrong; it is a view of Overview and not a screen of its own, which is why it has no entry in the navigation.
  */
 export function ToFixScreen({ householdId, displayCurrency }: { householdId: string | null; displayCurrency: string }) {
@@ -17,5 +17,5 @@ export function ToFixScreen({ householdId, displayCurrency }: { householdId: str
     () => toFixFacts({ today, stale: staleness.stale, holdingName, policies: planListing?.policies ?? [], money: month.facts }),
     [today, staleness.stale, holdingName, planListing, month.facts],
   );
-  return <ToFixView facts={facts} loading={(loading && listing === null) || month.loading} unreadable={problem !== null || plansFailed || month.failed} />;
+  return <ToFixView facts={facts} loading={(loading && listing === null) || month.loading} unreadable={problem !== null || plansFailed || month.failed} looked={month.facts.looked} />;
 }

@@ -21,9 +21,9 @@ const all: FixFacts = {
     { id: 'h2', name: 'Gold 22K', daysOld: 9 },
   ],
   policiesWithoutRenewal: [{ id: 'p1', name: 'Family health floater' }],
-  unclosedMonths: [{ month: '2026-11', name: 'November', fromBalances: true }],
+  unclosedMonths: [{ month: '2026-11', name: 'November', fromBalances: true, stated: false }],
   importLines: [{ id: 'l1', description: 'ICICI statement, 4 Dec: ₹2,500 from a person' }],
-  cardsMissingStatement: [{ accountId: 'a1', title: 'Axis card', month: '2026-11', monthName: 'November' }],
+  cardsMissingStatement: [{ accountId: 'a1', title: 'Axis card', month: '2026-11', monthName: 'November', mayCloseWithout: true }],
 };
 
 describe('toFixList', () => {
@@ -92,8 +92,8 @@ describe('toFixList', () => {
           { id: 'p2', name: 'Motor' },
         ],
         unclosedMonths: [
-          { month: '2026-10', name: 'October', fromBalances: true },
-          { month: '2026-11', name: 'November', fromBalances: true },
+          { month: '2026-10', name: 'October', fromBalances: true, stated: false },
+          { month: '2026-11', name: 'November', fromBalances: true, stated: false },
         ],
       },
       {},
@@ -108,6 +108,20 @@ describe('toFixList', () => {
 
   it('every key fits the database’s pattern and length', () => {
     for (const item of toFixList(all, {}, NOW).items) expect(item.key).toMatch(FIX_KEY_PATTERN);
+  });
+});
+
+describe('who may do what, and what was stated', () => {
+  const facts = (over: Partial<FixFacts>): FixFacts => ({ staleHoldings: [], policiesWithoutRenewal: [], unclosedMonths: [], importLines: [], cardsMissingStatement: [], ...over });
+
+  it('does not tell a contributor the month can close without the card', () => {
+    const { items } = toFixList(facts({ cardsMissingStatement: [{ accountId: 'a1', title: 'Axis card', month: '2026-11', monthName: 'November', mayCloseWithout: false }] }), {}, new Date('2026-12-05T00:00:00Z'));
+    expect(items[0]?.detail).toBe('Axis card, no statement dated in November yet.');
+  });
+
+  it('does not call a stated month itemised only', () => {
+    const { items } = toFixList(facts({ unclosedMonths: [{ month: '2026-11', name: 'November', fromBalances: true, stated: true }] }), {}, new Date('2026-12-05T00:00:00Z'));
+    expect(items[0]?.detail).toBe('November has a stated figure; the close from balances replaces it.');
   });
 });
 

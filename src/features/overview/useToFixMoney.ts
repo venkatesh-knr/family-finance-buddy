@@ -7,7 +7,7 @@ import { monthToClose } from '../money/closeMonth.ts';
 import { toFixMoney } from './toFixMoney.ts';
 
 type Facts = ReturnType<typeof toFixMoney>;
-const NONE: Facts = { unclosedMonths: [], cardsMissingStatement: [] };
+const NONE: Facts = { unclosedMonths: [], cardsMissingStatement: [], looked: { month: false, cards: false } };
 
 /**
  * The month and card facts To fix is made of, read on their own so that Overview's figures do not wait for them. `failed` is a read that failed: the list is
@@ -24,8 +24,8 @@ export function useToFixMoney(householdId: string | null, role: string | null, c
     const mayState = role === 'owner' || role === 'partner';
     Promise.all([listAccounts(householdId, { includeArchived: true }), listBalances(householdId), listClosesWithoutCard(householdId)])
       .then(async ([accounts, balances, closedWithout]) => {
-        // Asked only of a household with no account in use: a statement of what the month cost is what closes it.
-        const stated = mayState && !accounts.some((account) => !account.isArchived) ? await listSpendStatements(householdId, [month]) : [];
+        // What the month was said to cost: it closes a household with no account, and is named for one that has not closed from balances.
+        const stated = mayState ? await listSpendStatements(householdId, [month]) : [];
         const facts = toFixMoney({ today, canRecord, mayState, accounts, balances, closedWithout, stated: stated.map((statement) => statement.amount.currency) });
         if (live) setRead({ key, facts, failed: false });
       })

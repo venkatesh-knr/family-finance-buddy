@@ -1100,7 +1100,7 @@ export function OverviewScreen({
       </div>
 
       <div className="flex flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-start-5">
-        <ToFixCard facts={fixFacts} />
+        <ToFixCard facts={fixFacts} unreadable={fixMonth.failed} />
         <Card
           title="Needs attention"
           aside={

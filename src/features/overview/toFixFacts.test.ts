@@ -61,7 +61,7 @@ describe('toFixFacts', () => {
     expect(facts.staleHoldings.map((h) => h.name)).toEqual(['Axis Bluechip · Venkatesh', 'Axis Bluechip · Asha', 'Gold 22K']);
   });
 
-  it('leaves the three kinds it cannot read empty', () => {
+  it('passes the month and card facts through and keeps no imported line waiting', () => {
     const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] }, today: '2026-12-11', stale: [], holdingName: name, policies: [] });
     expect([facts.unclosedMonths, facts.importLines, facts.cardsMissingStatement]).toEqual([[], [], []]);
   });

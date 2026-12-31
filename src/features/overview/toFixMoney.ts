@@ -23,22 +23,30 @@ export interface ToFixMoneyInput {
   readonly stated: readonly string[];
 }
 
-export function toFixMoney(input: ToFixMoneyInput): Pick<FixFacts, 'unclosedMonths' | 'cardsMissingStatement'> {
-  const none = { unclosedMonths: [], cardsMissingStatement: [] };
+/** `looked` is which of the two could be checked for this person, so that an empty list never claims more than that. */
+export type ToFixMoneyFacts = Pick<FixFacts, 'unclosedMonths' | 'cardsMissingStatement'> & { readonly looked: { readonly month: boolean; readonly cards: boolean } };
+
+export function toFixMoney(input: ToFixMoneyInput): ToFixMoneyFacts {
+  const none = { unclosedMonths: [], cardsMissingStatement: [], looked: { month: false, cards: false } };
   if (!input.canRecord) return none;
   const month = monthToClose(input.today);
   const name = monthWord(month);
   if (!input.accounts.some((account) => !account.isArchived)) {
-    return input.mayState && input.stated.length === 0 ? { ...none, unclosedMonths: [{ month, name, fromBalances: false }] } : none;
+    if (!input.mayState) return none;
+    const unsaid = input.stated.length === 0 ? [{ month, name, fromBalances: false, stated: false }] : [];
+    return { unclosedMonths: unsaid, cardsMissingStatement: [], looked: { month: true, cards: false } };
   }
   const of = { month, accounts: input.accounts, balances: input.balances, closedWithout: input.closedWithout };
+  const waiting = cardCycles(of).filter((cycle) => cycle.kind === 'waiting');
+  // While a card is waited for, Money offers the close only to whoever may leave the card out; a contributor sees the waiting line alone.
+  const closeOffered = !isClosed(of) && (input.mayState || waiting.length === 0);
   return {
-    unclosedMonths: isClosed(of) ? [] : [{ month, name, fromBalances: true }],
-    cardsMissingStatement: cardCycles(of)
-      .filter((cycle) => cycle.kind === 'waiting')
+    looked: { month: true, cards: true },
+    unclosedMonths: closeOffered ? [{ month, name, fromBalances: true, stated: input.stated.length > 0 }] : [],
+    cardsMissingStatement: waiting
       .map((cycle) => {
         const account = input.accounts.find((each) => each.id === cycle.accountId);
-        return { accountId: cycle.accountId, title: account === undefined ? 'A card' : titleOf(account), month, monthName: name };
+        return { accountId: cycle.accountId, title: account === undefined ? 'A card' : titleOf(account), month, monthName: name, mayCloseWithout: input.mayState };
       }),
   };
 }

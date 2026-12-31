@@ -34,3 +34,10 @@ test('accounts that cannot be read are said, and are not read as nothing to fix'
   await expect(page.getByText('Some of what this list is made of could not be read', { exact: false })).toBeVisible();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+test('Overview says when the month and cards could not be read', async ({ page }) => {
+  await page.route('**/rest/v1/close_without_card*', (route) => route.fulfill({ status: 500, json: { message: 'no' } }));
+  await page.goto('/#/overview');
+  await expect(page.getByText('The month and card statements could not be read', { exact: false })).toBeVisible({ timeout: 30_000 });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
