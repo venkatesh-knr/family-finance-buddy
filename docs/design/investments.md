@@ -2,14 +2,14 @@
 
 <!-- invariant-prefix: IV -->
 
-**Approved by the owner, 26 December 2026. Part A is built; the rest is not.** It is a track beside `docs/roadmap.md`: it
+**Approved by the owner, 26 December 2026. Parts A and C are built; B is not.** It is a track beside `docs/roadmap.md`: it
 adds to the roadmap and removes nothing from v0.4 to v0.7. The boards are `HoldingsExport` and
 `BrokerImportShareOrEtf` in `vibrant-canvas.html`. The decisions are in `docs/decisions.md`.
 
 | Part | What | State |
 | --- | --- | --- |
 | A | A member downloads their own holdings as one file | built |
-| C | US ETFs from INDmoney, one lot per purchase | approved, not built |
+| C | US ETFs from INDmoney, one lot per purchase | built |
 | B | ICICI Direct shares | on hold until the owner gives the file |
 
 For all three: calculations in `src/domain`, Supabase calls in `src/repo`, tests first for every calculation, one
@@ -26,9 +26,9 @@ guesswork. No US gains tax, no advice, and no link to any other app.
 | Export recorded in the audit log | Built for the holdings file only; not for the backup or the report | `src/features/reports/runExport.ts` |
 | AMFI code, exchange | Not stored. Funds are priced by ISIN | `supabase/functions/_shared/amfi.ts` |
 | Gold ETFs and gold funds | Kind `gold` with a form, so they are told apart from physical gold | `gold.md` GD-I1 |
-| INDmoney import | Every ticker is recorded as a share; neither of its files has a type column | `src/domain/broker/indmoney.ts` |
-| Same day, same price | Two such purchases are merged into one lot | `planPosition`, `src/domain/broker/plan.ts` |
-| Ticker lookup | Matches a ticker without its currency | `findInstrument`, `src/repo/brokerImport.ts` |
+| INDmoney import | Neither of its files has a type column, so the member says which new tickers are ETFs | `src/features/holdings/brokerKinds.ts` |
+| Same day, same price | One lot each for INDmoney; still merged for Zerodha | `planPosition`, `src/domain/broker/plan.ts` |
+| Ticker lookup | By ISIN, else symbol or name within the currency | `findInstrument`, `src/repo/brokerImport.ts` |
 | eCAS and shares | The import reads mutual fund folios only, not demat shares | `src/domain/ecas.ts` |
 
 ## Part A: the holdings file
@@ -109,8 +109,8 @@ No migration is expected. A step between choosing the file and the preview asks 
 
 **IV-I13 — A ticker is matched within its currency,** so a US symbol and an Indian one never meet.
 
-**To settle before Part C changes it:** `position.ts` accepts a difference of 0.001 units. For a US holding that can
-be a real purchase.
+**Open, the owner's to decide:** `position.ts` still accepts a difference under 0.001 units. For a US holding that can
+be a real purchase. Proposed: under 0.000001 units for a holding in dollars, and 0.001 as now in rupees. Not changed.
 
 **The owner's to give:** INDmoney's trades file from the first purchase to today. Counts from the files already
 checked: 31 trades became 31 lots; 4 of 34 stated quantities have 9 decimal places; the trades account for the

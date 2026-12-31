@@ -20,7 +20,7 @@
 import { isIsoDate } from '../lib/dates.ts';
 import { sha256Hex } from '../lib/hash.ts';
 import { formatQuantity, parseQuantity, quantityToNumeric } from '../lib/quantity.ts';
-import type { ExistingDisposal, ExistingLot, PlannedPosition, StatedPosition } from '../domain/broker/plan.ts';
+import { instrumentKey, type ExistingDisposal, type ExistingLot, type PlannedPosition, type StatedPosition } from '../domain/broker/plan.ts';
 import type { HeldRecord, StatedOnRecord } from '../domain/broker/preview.ts';
 import { supabase } from './client.ts';
 import { alreadyImported } from './imports.ts';
@@ -33,7 +33,7 @@ export interface InstrumentSpec {
   readonly isin: string | null;
   /** The broker's own name for it, where it gives one. */
   readonly name: string | null;
-  readonly kind: 'equity' | 'mutual_fund';
+  readonly kind: 'equity' | 'etf' | 'mutual_fund';
   readonly currency: 'INR' | 'USD';
 }
 
@@ -58,17 +58,17 @@ export interface BrokerImportOutcome {
   readonly balancesKept: number;
 }
 
-/** A position's key: its ISIN where it has one, and its symbol where it has not. The same as the planner's. */
-export const positionKey = (spec: { readonly isin: string | null; readonly symbol: string }): string => spec.isin ?? spec.symbol;
+/** A position's key: the planner's, so what is read back is found by what is planned. */
+export const positionKey = instrumentKey;
 
 /** The instrument a planned position is: an equity in its own currency; a US stock is held abroad. */
 export function specOfPosition(position: PlannedPosition): InstrumentSpec {
-  return { symbol: position.symbol, isin: position.isin, name: null, kind: 'equity', currency: position.currency };
+  return { symbol: position.symbol, isin: position.isin, name: null, kind: position.etf === true ? 'etf' : 'equity', currency: position.currency };
 }
 
-/** The instrument a stated position is. A broker's mutual fund is a fund; its US stock and its equity are equities. */
+/** The instrument a stated position is. A broker's mutual fund is a fund; its US stock and its equity are equities, or ETFs where the file or the member says so. */
 export function specOfStated(stated: StatedPosition): InstrumentSpec {
-  return { symbol: stated.symbol, isin: stated.isin, name: stated.name, kind: stated.instrument === 'mutual_fund' ? 'mutual_fund' : 'equity', currency: stated.currency };
+  return { symbol: stated.symbol, isin: stated.isin, name: stated.name, kind: stated.instrument === 'mutual_fund' ? 'mutual_fund' : stated.etf === true ? 'etf' : 'equity', currency: stated.currency };
 }
 
 /** The columns a new instrument is made with. A US stock is a direct foreign holding: dollars, and dollar exposure, and held abroad (Schedule FA). Nothing here is priced by a driver. */
@@ -127,8 +127,8 @@ function asBrokerError(error: ProviderError): Error {
   return new Error(error.message);
 }
 
-/** The instrument a spec already is for this household, matched on ISIN first, then on symbol, then on name. */
-async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<{ readonly id: Uuid; readonly name: string | null } | null> {
+/** The instrument a spec already is for this household, matched on ISIN first, then on symbol, then on name; the last two only within the spec's currency (IV-I13). */
+async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<{ readonly id: Uuid; readonly name: string | null; readonly kind: string } | null> {
   const client = supabase();
   const tries: readonly [string, string][] = [
     ...(spec.isin === null ? [] : ([['isin', spec.isin]] as [string, string][])),
@@ -136,10 +136,11 @@ async function findInstrument(householdId: Uuid, spec: InstrumentSpec): Promise<
     ['name', spec.name ?? spec.symbol],
   ];
   for (const [column, value] of tries) {
-    const { data, error } = await client.from('instrument').select('id, name').eq('household_id', householdId).eq(column, value).limit(1);
+    const query = client.from('instrument').select('id, name, kind').eq('household_id', householdId).eq(column, value);
+    const { data, error } = await (column === 'isin' ? query : query.eq('currency', spec.currency)).limit(1);
     if (error !== null) throw asBrokerError(error);
     const found = (data ?? [])[0];
-    if (found !== undefined) return { id: String(found.id), name: found.name === null || found.name === undefined ? null : String(found.name) };
+    if (found !== undefined) return { id: String(found.id), name: found.name === null || found.name === undefined ? null : String(found.name), kind: String(found.kind) };
   }
   return null;
 }
@@ -170,7 +171,7 @@ export async function readExistingPositions(householdId: Uuid, memberId: Uuid, s
     if (instrument === null) continue;
     const holding = await findHolding(householdId, memberId, instrument.id);
     if (holding === null) {
-      out.set(positionKey(spec), { lots: [], disposals: [], name: instrument.name, stated: null });
+      out.set(positionKey(spec), { lots: [], disposals: [], name: instrument.name, kind: instrument.kind, stated: null });
       continue;
     }
     const holdingId = holding.id;
@@ -184,6 +185,7 @@ export async function readExistingPositions(householdId: Uuid, memberId: Uuid, s
       lots: (lots.data ?? []).map((row) => existingLotOf(row as never)),
       disposals: (disposals.data ?? []).map((row) => existingDisposalOf(row as never)),
       name: instrument.name,
+      kind: instrument.kind,
       stated: holding.stated,
     });
   }

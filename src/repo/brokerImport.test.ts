@@ -33,8 +33,8 @@ const stated = (over: Partial<StatedPosition> = {}): StatedPosition => ({
 
 describe('positionKey', () => {
   it('is the ISIN where there is one and the symbol where there is not, as the plan keys it', () => {
-    expect(positionKey({ isin: 'INE009A01021', symbol: 'INFY' })).toBe('INE009A01021');
-    expect(positionKey({ isin: null, symbol: 'AAPL' })).toBe('AAPL');
+    expect(positionKey({ isin: 'INE009A01021', symbol: 'INFY', currency: 'INR' })).toBe('INE009A01021');
+    expect(positionKey({ isin: null, symbol: 'AAPL', currency: 'USD' })).toBe('USD AAPL');
   });
 });
 

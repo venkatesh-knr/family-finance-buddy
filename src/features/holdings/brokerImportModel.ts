@@ -9,11 +9,12 @@
  * quantity. Two identical lines inside one file are kept, since a file is the broker's own count of what happened.
  */
 
-import { planExits, planHoldings, planTrades, type PlanNote, type PlannedPosition, type PositionsPlan, type Refusal, type StatedPosition } from '../../domain/broker/plan.ts';
+import { instrumentKey, planExits, planHoldings, planTrades, type PlanNote, type PlannedPosition, type PositionsPlan, type Refusal, type StatedPosition } from '../../domain/broker/plan.ts';
 import { countFiles, previewStated, stockHeading, stockRows, writesStated, type Counts, type HeldRecord, type StatedLine, type StatedOutcome, type StockRow } from '../../domain/broker/preview.ts';
 import type { BrokerRead } from '../../domain/broker/read.ts';
 import { parseQuantity } from '../../lib/quantity.ts';
 import { positionKey, type InstrumentSpec } from '../../repo/brokerImport.ts';
+import { statedEtfs } from './brokerKinds.ts';
 
 /** A file the person chose, read: its name, and what it read as or why it was left out. */
 export interface ChosenFile {
@@ -53,20 +54,24 @@ export interface BrokerPreview {
 
 const accepted = (files: readonly ChosenFile[]): ChosenFile[] => files.filter((file) => file.read.ok);
 
-/** The lines of several files, each line once: one that an earlier file has is dropped from a later one. Returns what was kept and how many were dropped. */
+/**
+ * The lines of several files, each line as often as the file that has it most: a file chosen twice, or two whose periods overlap, add nothing, while two purchases alike in one file are
+ * both kept, and a second that only the later file has is kept too (IV-I9). Returns what was kept and how many were dropped.
+ */
 function once<T>(perFile: readonly (readonly T[])[], keyOf: (row: T) => string): { rows: T[]; dropped: number } {
-  const seen = new Set<string>();
+  const kept = new Map<string, number>();
   const rows: T[] = [];
   let dropped = 0;
   for (const lines of perFile) {
-    const mine = new Set<string>();
+    const mine = new Map<string, number>();
     for (const line of lines) {
       const key = keyOf(line);
-      if (seen.has(key)) dropped += 1;
+      const at = (mine.get(key) ?? 0) + 1;
+      mine.set(key, at);
+      if (at <= (kept.get(key) ?? 0)) dropped += 1;
       else rows.push(line);
-      mine.add(key);
     }
-    for (const key of mine) seen.add(key);
+    for (const [key, count] of mine) kept.set(key, Math.max(count, kept.get(key) ?? 0));
   }
   return { rows, dropped };
 }
@@ -90,7 +95,11 @@ export function specsFor(files: readonly ChosenFile[]): InstrumentSpec[] {
   return [...specs.values()];
 }
 
-export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<string, HeldRecord>): BrokerPreview {
+export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<string, HeldRecord>, ticked: ReadonlySet<string> = new Set()): BrokerPreview {
+  // ETF by the member's tick or a Zerodha file's own word; it says what a new instrument is made as, and changes none that is recorded (IV-I11).
+  const etfs = new Set([...ticked, ...statedEtfs(files)]);
+  const marked = <T extends { readonly isin: string | null; readonly symbol: string; readonly currency: 'INR' | 'USD' }>(each: T): T =>
+    !held.has(instrumentKey(each)) && etfs.has(instrumentKey(each)) ? { ...each, etf: true } : each;
   const read = accepted(files);
   const exitLines = once(read.map(({ read: each }) => (each.ok && each.what === 'exits' ? each.exits : [])), identity);
   const tradeLines = once(read.map(({ read: each }) => (each.ok && each.what === 'trades' ? each.trades : [])), identity);
@@ -100,7 +109,10 @@ export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<str
 
   const exitsPlan: PositionsPlan = planExits({ exits, existing: held });
   const tradesPlan: PositionsPlan = planTrades({ trades, existing: held });
-  const plans = [exitsPlan, tradesPlan];
+  const withKinds = (plan: PositionsPlan): PositionsPlan => ({ ...plan, positions: plan.positions.map(marked) });
+  const exitsMarked = withKinds(exitsPlan);
+  const tradesMarked = withKinds(tradesPlan);
+  const plans = [exitsMarked, tradesMarked];
 
   // The order the file gave, so a refused stock stays where it was.
   const order = new Map<string, number>();
@@ -111,7 +123,7 @@ export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<str
   const namedBySymbol = new Map<string, string>();
   for (const each of holdings) {
     if (each.name === null || each.name === each.symbol) continue;
-    namedBy.set(each.isin ?? each.symbol, each.name);
+    namedBy.set(instrumentKey(each), each.name);
     namedBySymbol.set(each.symbol, each.name);
   }
   const nameOf = (key: string): string | null => held.get(key)?.name ?? namedBy.get(key) ?? null;
@@ -124,21 +136,22 @@ export function buildPreview(files: readonly ChosenFile[], held: ReadonlyMap<str
     }),
     ...plan.refusals.map((refusal) => ({ from, symbol: refusal.symbol, name: namedBySymbol.get(refusal.symbol) ?? null, heading: 'Refused', rows: [], refusal, notes: [] })),
   ];
-  const cards: StockCard[] = [...cardsOf(exitsPlan, 'exits'), ...cardsOf(tradesPlan, 'trades')].sort((a, b) => (order.get(a.symbol) ?? 0) - (order.get(b.symbol) ?? 0));
+  const cards: StockCard[] = [...cardsOf(exitsMarked, 'exits'), ...cardsOf(tradesMarked, 'trades')].sort((a, b) => (order.get(a.symbol) ?? 0) - (order.get(b.symbol) ?? 0));
 
   // Holdings: stated quantities. Where two files state one holding the later day stands (and the first of two on one day), so the writer is never given a figure the other would supersede.
   // The others are not dropped: each is listed and counted, saying why it is not written.
-  const planned = planHoldings(holdings);
+  const found = planHoldings(holdings);
+  const planned = { ...found, stated: found.stated.map(marked) };
   const latest = new Map<string, StatedPosition>();
   for (const each of planned.stated) {
-    const key = each.isin ?? each.symbol;
+    const key = instrumentKey(each);
     const was = latest.get(key);
     if (was === undefined || each.asOf > was.asOf) latest.set(key, each);
   }
-  const keptLines = new Map(previewStated([...latest.values()], held).map((line) => [line.stated.isin ?? line.stated.symbol, line] as const));
+  const keptLines = new Map(previewStated([...latest.values()], held).map((line) => [instrumentKey(line.stated), line] as const));
   // Every line is accounted for: the one that stands is judged against what the holding already states, and any other for the same holding is older than it, the same as it, or a second figure for its day.
   const lines: StatedLine[] = planned.stated.map((each) => {
-    const key = each.isin ?? each.symbol;
+    const key = instrumentKey(each);
     const winner = latest.get(key) as StatedPosition;
     if (winner === each) return keptLines.get(key) as StatedLine;
     const outcome: StatedOutcome = each.asOf < winner.asOf ? 'older' : parseQuantity(each.quantity) === parseQuantity(winner.quantity) ? 'already_in' : 'differs';

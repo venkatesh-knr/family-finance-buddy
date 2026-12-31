@@ -213,7 +213,7 @@ describe('planTrades — INDmoney trades are lots and disposals in dollars, frac
 
   it('writes nothing twice: the same trades again are already recorded', () => {
     const first = planTrades({ trades: [trade()], existing: none }).positions[0];
-    const existing = held('AAPL', { lots: (first?.lots ?? []).map((lot) => ({ id: 'l1', acquiredOn: lot.acquiredOn, quantity: parseQuantity(lot.quantity), costMinor: lot.costMinor })) });
+    const existing = held('USD AAPL', { lots: (first?.lots ?? []).map((lot) => ({ id: 'l1', acquiredOn: lot.acquiredOn, quantity: parseQuantity(lot.quantity), costMinor: lot.costMinor })) });
     const again = planTrades({ trades: [trade()], existing });
     expect(again.positions[0]?.lots).toEqual([]);
     expect(again.positions[0]?.alreadyRecorded.lots).toBe(1);

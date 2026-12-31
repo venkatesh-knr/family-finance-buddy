@@ -97,8 +97,3 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 
 ## investments.md
 
-- IV-I9 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
-- IV-I10 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
-- IV-I11 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
-- IV-I12 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26
-- IV-I13 — not built: part C of the investments track (US ETFs from INDmoney) is step 3 — 2026-12-26

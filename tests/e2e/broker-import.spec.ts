@@ -43,6 +43,9 @@ const holdingRow = (symbol: string, quantity: number, price: number): Cell[] => 
 const TRADE_HEAD = ['Trade Date', 'Ticker', 'Side', 'Quantity', '($) Price', '($) Amount', '($) Commission', 'Status', 'Broker'];
 const tradesFile = (filename: string, ...rows: Cell[][]) => workbook([{ name: 'Trades Report', rows: [['Trades Report'], [], [], [], [], [], TRADE_HEAD, ...rows] }], filename);
 
+const US_HOLD_HEAD = ['Symbol', 'Name', 'Quantity', '($) Cost Price', '($) Invested Value'];
+const usHoldingsFile = (filename: string, ...rows: Cell[][]) => workbook([{ name: 'Holdings Report', rows: [['As Of Date', '2026-11-19'], [], US_HOLD_HEAD, ...rows] }], filename);
+
 const taxFile = (filename: string) => workbook([{ name: 'Equity and Non Equity', rows: [['Symbol', 'Quantity']] }, { name: 'F&O', rows: [] }], filename);
 const unknownFile = (filename: string) => workbook([{ name: 'Sheet1', rows: [['Date', 'Narration', 'Debit', 'Credit']] }], filename);
 
@@ -265,6 +268,9 @@ test('INDmoney trades are written in dollars with the commission said apart, and
       ['2025-02-03', sold, 'SELL', 1, 226.65, 226.65, 0.25, 'FILLED', 'Broker'],
     ),
   );
+  // Both tickers are new, so the share-or-ETF step comes first; neither file names them, so nothing is ticked.
+  await next(page).click();
+  await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
   await toPreview(page);
 
   const stock = page.getByRole('region', { name: bought });
@@ -283,6 +289,38 @@ test('INDmoney trades are written in dollars with the commission said apart, and
   await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: 'To check' })).toContainText(`Check: ${sold}: 1 sold on 3 Feb 2025 has no purchase on record`);
   await expect(page.getByRole('region', { name: 'What was written' })).toContainText('1 purchase and 2 sales written');
+});
+
+test('IV-I10 — new US tickers are asked about, one is ticked by INDmoney’s own word, and each purchase is its own lot', async ({ page }) => {
+  test.setTimeout(240_000);
+  const fund = testName('bi-etf');
+  const share = testName('bi-share');
+  const files = async () => [
+    await usHoldingsFile('holdings.xlsx', [fund, `${fund} Index ETF`, '0.290149588', 100, 29.01], [share, `${share} Corp`, 1, 100, 100]),
+    await tradesFile('trades.xlsx', ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker'], ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker']),
+  ];
+
+  await open(page);
+  await choose(page, ...(await files()));
+  await next(page).click();
+  await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
+  await expect(page.getByRole('checkbox', { name: new RegExp(fund) })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: new RegExp(share) })).not.toBeChecked();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await next(page).click();
+
+  await expect(page.getByRole('region', { name: fund }).first()).toContainText('ETF · 2 purchases');
+  await expect(page.getByText('The file says 0.290149588; kept to 8 places.')).toBeVisible();
+  await next(page).click();
+  await importNow(page);
+  await expect(page.getByRole('region', { name: 'What was written' })).toContainText('2 purchases written', { timeout: 60_000 });
+
+  // The same files again: nothing is asked, since both are recorded now, and nothing is written twice.
+  await open(page);
+  await choose(page, ...(await files()));
+  await toPreview(page);
+  await expect(page.getByRole('region', { name: fund }).first()).toContainText('2 already in');
 });
 
 test('Import asks for a fresh authenticator code: not offered without six digits, a wrong code writes nothing, and the right one imports', async ({ page }) => {
@@ -338,7 +376,17 @@ test('at 200% text nothing is cut off and the page does not scroll sideways', as
   test.setTimeout(240_000);
   const refusedSymbol = testName('bi-big');
   await open(page);
-  await choose(page, await exitsFile('tradewise.xlsx', exitRow(refusedSymbol, '2017-11-15', '2024-07-18', 20, 6624, 17448)), await taxFile('tax-pnl.xlsx'));
+  await choose(
+    page,
+    await exitsFile('tradewise.xlsx', exitRow(refusedSymbol, '2017-11-15', '2024-07-18', 20, 6624, 17448)),
+    await taxFile('tax-pnl.xlsx'),
+    await usHoldingsFile('holdings.xlsx', [testName('bi-big-etf'), 'A Sample Index ETF With A Long Name', 1, 100, 100]),
+  );
+  // The share-or-ETF step is on the way, and is measured too.
+  await next(page).click();
+  await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await toPreview(page);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await page.waitForTimeout(600);
@@ -379,6 +427,20 @@ test.describe('@screens', () => {
       await importNow(page);
       await expect(page.getByTestId('import-done')).toBeVisible({ timeout: 60_000 });
       await shot('5-result');
+
+      // The share-or-ETF step and a preview that names an ETF (board BrokerImportShareOrEtf); nothing is imported.
+      const fund = testName('bi-shot-etf');
+      await open(page);
+      await choose(
+        page,
+        await usHoldingsFile('holdings.xlsx', [fund, `${fund} Index ETF`, '0.290149588', 100, 29.01]),
+        await tradesFile('trades.xlsx', ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker'], ['2026-11-03', fund, 'BUY', 0.07, 500, 35, 0, 'FILLED', 'Broker']),
+      );
+      await next(page).click();
+      await expect(page.getByTestId('broker-step')).toHaveText('Say which are ETFs');
+      await shot('6-share-or-etf');
+      await toPreview(page);
+      await shot('7-etf-preview');
     });
   }
 });

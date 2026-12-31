@@ -1,6 +1,6 @@
 /**
  * Import a broker's file: Zerodha's holdings statement and tradewise exits, INDmoney's holdings and trades (docs/build-plan.md step 7c; docs/decisions.md, "Broker files" and "The broker import
- * boards"; docs/design/vibrant-canvas.html, BrokerImportChoose to BrokerImportConfirm).
+ * boards"; docs/design/vibrant-canvas.html, BrokerImportChoose to BrokerImportConfirm, and BrokerImportShareOrEtf).
  *
  * A page of its own, reached from Import on Holdings, in three steps and a result: choose the files, check what each would write, then a summary with Import. Several files at once, each read on
  * this device (nothing is uploaded, and the files are not kept); one that cannot be read and a tax summary are left out and the rest go ahead. *Whose holdings are these?* applies to every file in the
@@ -33,12 +33,15 @@ import { importBrokerFile, readExistingPositions, type BrokerImportOutcome } fro
 import type { HoldingListing } from '../../repo/types.ts';
 import { Select } from '../../ui/Select.tsx';
 import { Button, Field, Loading, Pill, Problem, RequiredKey } from '../../ui/primitives.tsx';
+import { differingKinds, newTickersToAsk, type TickerToAsk } from './brokerKinds.ts';
+import type { HeldRecord } from '../../domain/broker/preview.ts';
 import { buildPreview, canImport, CODE_PROBLEM, isSixDigitCode, leftOutSentence, specsFor, type BrokerPreview, type ChosenFile, type StockCard } from './brokerImportModel.ts';
 
-type Step = 'choose' | 'preview' | 'confirm' | 'done';
+type Step = 'choose' | 'kinds' | 'preview' | 'confirm' | 'done';
 
 const HEADINGS: Record<Step, string> = {
   choose: 'Zerodha or INDmoney · read on this device',
+  kinds: 'Say which are ETFs',
   preview: 'Check what it would write, then import',
   confirm: 'Check, then import',
   done: 'Done',
@@ -148,7 +151,8 @@ function StatedPanel({ title, lines }: { title: string; lines: readonly StatedLi
             <div key={`${line.stated.symbol}-${line.stated.isin ?? ''}`} className="broker-row">
               <div className="broker-row-line">
                 <div className="broker-row-text text-caption" style={{ color: 'var(--ink)' }}>
-                  <b className="font-semibold">{line.stated.symbol}</b> {line.stated.name !== null && line.stated.name !== line.stated.symbol && <span className="note">· {line.stated.name}</span>}
+                  <b className="font-semibold">{line.stated.symbol}</b> {line.stated.etf === true && <span className="note">· ETF </span>}
+                  {line.stated.name !== null && line.stated.name !== line.stated.symbol && <span className="note">· {line.stated.name}</span>}
                 </div>
                 <span className="broker-row-tag">{OUTCOME_TAG[line.outcome]}</span>
               </div>
@@ -178,10 +182,62 @@ const kindsIn = (files: readonly ChosenFile[]): ('holdings' | 'exits' | 'trades'
 function statedGroups(lines: readonly StatedLine[]): { title: string; lines: StatedLine[] }[] {
   const groups = [
     { title: 'Shares and ETFs', lines: lines.filter((line) => line.stated.instrument === 'equity') },
-    { title: 'US stocks', lines: lines.filter((line) => line.stated.instrument === 'us_stock') },
+    { title: lines.some((line) => line.stated.instrument === 'us_stock' && line.stated.etf === true) ? 'US stocks and ETFs' : 'US stocks', lines: lines.filter((line) => line.stated.instrument === 'us_stock') },
     { title: 'Mutual funds', lines: lines.filter((line) => line.stated.instrument === 'mutual_fund') },
   ];
   return groups.filter((group) => group.lines.length > 0);
+}
+
+// ── share or ETF ────────────────────────────────────────────────────────────────────────────────────
+
+/** Instruments recorded as shares that a file calls ETFs: said, and never changed by the import. */
+function Differing({ items }: { items: readonly { symbol: string; sentence: string }[] }) {
+  return (
+    <section className="card" aria-label="Already in your records">
+      <h2 className="card-title font-sans mb-1.5">Already in your records</h2>
+      {items.map((item) => (
+        <div key={item.symbol} className="broker-row">
+          <div className="text-caption font-semibold">{item.symbol}</div>
+          <Check>{item.sentence}</Check>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The step before the preview: which of the tickers new to the records are ETFs (board BrokerImportShareOrEtf). */
+function Kinds({ asked, ticked, onToggle }: { asked: readonly TickerToAsk[]; ticked: ReadonlySet<string>; onToggle: (key: string) => void }) {
+  // Only those still ticked: a sentence saying a box is ticked must stop once it is not.
+  const preTicked = asked.filter((each) => each.ticked && ticked.has(each.key)).map((each) => each.symbol);
+  return (
+    <>
+      <p className="note">These files do not say whether each is a share or an ETF. Tick the ETFs. The rest are recorded as shares.</p>
+      <section className="card" aria-label="New to your records">
+        <h2 className="card-title font-sans mb-1.5">New to your records · {asked.length}</h2>
+        {asked.map((each) => (
+          <label key={each.key} className="broker-row flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0"
+              checked={ticked.has(each.key)}
+              onChange={() => {
+                onToggle(each.key);
+              }}
+            />
+            <span className="min-w-0">
+              <span className="block text-body font-semibold">{each.symbol}</span>
+              <span className="note block">{each.name ?? 'The file gives no name'}</span>
+            </span>
+          </label>
+        ))}
+      </section>
+      {preTicked.length > 0 && (
+        <p className="note">
+          {preTicked.join(', ')} {preTicked.length === 1 ? 'is' : 'are'} ticked because INDmoney’s own name for {preTicked.length === 1 ? 'it' : 'each'} says ETF. Check the others.
+        </p>
+      )}
+    </>
+  );
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────────────────────────────
@@ -196,6 +252,9 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<BrokerImportOutcome | null>(null);
   const [code, setCode] = useState('');
+  const [held, setHeld] = useState<ReadonlyMap<string, HeldRecord>>(new Map());
+  const [asked, setAsked] = useState<readonly TickerToAsk[]>([]);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const heading = useRef<HTMLHeadingElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -240,9 +299,17 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
     setBusy(true);
     setProblem(null);
     try {
-      const held = await readExistingPositions(listing.household.id, memberId, specsFor(files));
-      setPreview(buildPreview(files, held));
-      setStep('preview');
+      const records = await readExistingPositions(listing.household.id, memberId, specsFor(files));
+      const questions = newTickersToAsk(files, records);
+      const ticks = new Set(questions.filter((each) => each.ticked).map((each) => each.key));
+      setHeld(records);
+      setAsked(questions);
+      setTicked(ticks);
+      if (questions.length > 0) setStep('kinds');
+      else {
+        setPreview(buildPreview(files, records));
+        setStep('preview');
+      }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'What you already hold could not be read, so nothing can be checked.');
     } finally {
@@ -275,6 +342,7 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
 
   const leftOut = leftOutSentence(files);
   const readFiles = files.filter((file) => file.read.ok);
+  const differing = differingKinds(files, held);
 
   return (
     <div className="broker-page" data-testid="broker-import">
@@ -439,8 +507,45 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
         </>
       )}
 
+      {step === 'kinds' && (
+        <>
+          <Kinds
+            asked={asked}
+            ticked={ticked}
+            onToggle={(key) => {
+              const next = new Set(ticked);
+              if (!next.delete(key)) next.add(key);
+              setTicked(next);
+            }}
+          />
+          {differing.length > 0 && <Differing items={differing} />}
+          <div className="broker-foot">
+            <Button
+              type="button"
+              onClick={() => {
+                setPreview(buildPreview(files, held, ticked));
+                setStep('preview');
+              }}
+            >
+              Next
+            </Button>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => {
+                setStep('choose');
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </>
+      )}
+
       {step === 'preview' && preview !== null && (
         <>
+          {differing.length > 0 && <Differing items={differing} />}
+
           {preview.repeated > 0 && (
             <Neutral>{`${String(preview.repeated)} ${preview.repeated === 1 ? 'line is' : 'lines are'} in more than one of these files, and ${preview.repeated === 1 ? 'is' : 'are'} read once.`}</Neutral>
           )}
@@ -486,7 +591,7 @@ export function BrokerImport({ listing, onBack, onImported }: { listing: Holding
               type="button"
               className="btn btn-quiet"
               onClick={() => {
-                setStep('choose');
+                setStep(asked.length > 0 ? 'kinds' : 'choose');
               }}
             >
               Back
