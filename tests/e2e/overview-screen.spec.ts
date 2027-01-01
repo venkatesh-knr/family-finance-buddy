@@ -53,6 +53,32 @@ test('allocation is one section per currency, headed "Allocation" with the curre
   }
 });
 
+test('on a wide screen with no chart to draw, the right column is not left empty', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // With no rates the dollar holdings cannot be joined into a line, so there is no chart.
+  await page.route('**/rest/v1/fx_rate*', (route) => route.fulfill({ json: [] }));
+  await onOverview(page);
+  const assets = page.locator('section.stat-card[aria-label^="Assets in"]').first();
+  await expect(assets).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assets over time' })).toHaveCount(0);
+  const hero = await page.locator('main section.card').filter({ has: page.getByRole('heading', { name: /net worth/i }) }).boundingBox();
+  const beside = await assets.boundingBox();
+  expect(beside?.x ?? 0, 'the currency cards sit beside net worth').toBeGreaterThanOrEqual((hero?.x ?? 0) + (hero?.width ?? 0));
+  expect(Math.abs((beside?.y ?? 0) - (hero?.y ?? 0)), 'and start level with it').toBeLessThan(2);
+  // An empty row of the grid still gets a gap on both sides of it, which doubles the space under net worth.
+  const rows = await page.locator('main div.lg\\:grid-cols-2').first().evaluate((el) => getComputedStyle(el).gridTemplateRows);
+  expect(rows.split(' '), 'no empty row in the grid').not.toContain('0px');
+});
+
+test('on a wide screen the two allocation cards are the same height', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await onOverview(page);
+  const cards = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Allocation', exact: true }) });
+  await expect(cards).toHaveCount(2);
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(Math.abs((first?.height ?? 0) - (second?.height ?? 1000)), 'no hole under the shorter card').toBeLessThan(2);
+});
+
 test('Needs attention is the last section, on a phone and on a wide screen', async ({ page }) => {
   await onOverview(page);
   const cards = page.locator('main section.card');
