@@ -16,7 +16,7 @@ import { useFixSnoozes } from './useFixSnoozes.ts';
 
 function Row({ item, onSnooze, canSnooze }: { item: FixItem; onSnooze: (key: string) => void; canSnooze: boolean }) {
   return (
-    <li className="flex flex-col gap-1 border-b py-3 last:border-b-0" style={{ borderColor: 'var(--hairline)' }}>
+    <li className="flex flex-col gap-1 border-b py-3 last:border-b-0" style={{ borderColor: 'var(--line)' }}>
       <h3 className="font-sans text-body font-semibold">{item.headline}</h3>
       <p className="note">{item.detail}</p>
       <div className="flex flex-wrap items-center gap-x-4">

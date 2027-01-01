@@ -476,8 +476,9 @@ export function OverviewScreen({
       net worth and the assets on the left, the line on the right, the
       allocations side by side (India and abroad), and what needs attention last
       across the full width, as it is last on a phone (the owner, 15 November
-      2026). Each block keeps its own height, and a wrapper with nothing in it
-      takes no room.
+      2026). With no line to draw, the assets move into the right column, so that
+      it is not left empty. Each block keeps its own height, except the allocation cards, which are as
+      tall as their row (the owner, 1 January 2027). A wrapper with nothing in it takes no room.
     */
     <>
     {/* Above the grid, so it is first on a wide screen too, where the cards are placed by row. */}
@@ -725,7 +726,7 @@ export function OverviewScreen({
         What is held, per currency, at the stat step — 17px, not the hero's.
         Totalled in the currency each holding is priced in, untouched by any rate.
       */}
-      <div className="lg:col-start-1 lg:row-start-2">
+      <div className={`flex flex-col gap-2.5 ${history.ok ? 'lg:col-start-1 lg:row-start-2' : 'lg:col-start-2 lg:row-start-1'}`}>
         {totals.length === 0 ? (
           <Card title="Assets">
             <p className="note">
@@ -847,14 +848,14 @@ export function OverviewScreen({
           </div>
         )}
 
-        <div className="mt-3">
+        {fire.earmarked.count.emergency > 0 && (
+        <div>
           {/*
             The emergency fund, drawn as the currency cards are (protection-and-flow.md §6, and the owner's call on the
           mock-vs-build review, item 1): the months of cover at the stat step, and what is set aside under it. It is
             there whenever a holding is earmarked emergency, even if no amount can be shown, because a card that
             vanished would read as no emergency fund.
           */}
-          {fire.earmarked.count.emergency > 0 && (
             <section className="card stat-card" aria-label="Household emergency fund" data-testid="months-of-cover">
               <h3 className="stat-card-label">Household emergency fund</h3>
               <div className="stat-card-value">
@@ -905,12 +906,12 @@ export function OverviewScreen({
                 </div>
               )}
             </section>
-          )}
         </div>
+        )}
 
       </div>
 
-      <div className="flex flex-col gap-2.5 empty:hidden lg:col-span-2 lg:col-start-1 lg:row-start-3 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="flex flex-col gap-2.5 empty:hidden lg:col-span-2 lg:col-start-1 lg:grid lg:grid-cols-2 lg:items-start lg:[&>section:has(.alloc-layout)]:self-stretch">
         {/*
           One card per currency, each as the board draws its one: "Allocation" and the currency with its total,
           the ring with the total inside it, and a row for each class. A ring cannot add rupees to dollars, so
@@ -1095,11 +1096,11 @@ export function OverviewScreen({
       </div>
 
       {/* The next five things that fall due, above what needs attention (calendar.md section 9, question 1). Draws nothing for a household with no dated record. */}
-      <div className="empty:hidden lg:col-span-2 lg:col-start-1 lg:row-start-4">
+      <div className="empty:hidden lg:col-span-2 lg:col-start-1">
         <ComingUp privacy={privacy} householdId={householdId} />
       </div>
 
-      <div className="flex flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-start-5">
+      <div className="flex flex-col gap-2.5 lg:col-span-2 lg:col-start-1">
         <ToFixCard facts={fixFacts} unreadable={fixMonth.failed} />
         <Card
           title="Needs attention"
