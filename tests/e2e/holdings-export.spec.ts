@@ -78,6 +78,7 @@ test('IV-I6 — if the export cannot be recorded there is no file', async ({ pag
 });
 
 test('IV-I8 — a contributor can download this file and is offered no other', async ({ page }) => {
+  test.setTimeout(150_000); // a fresh code can take half a minute to come round
   await asContributor(page);
   await openExport(page);
   await page.getByRole('button', { name: 'Next' }).click();
