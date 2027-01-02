@@ -79,6 +79,8 @@ export function RecentList({
   uncategorisedIn,
   onShowAll,
   money,
+  onSearch,
+  focusSearch = false,
 }: {
   listing: ExpenseListing;
   today: string;
@@ -94,7 +96,15 @@ export function RecentList({
   onShowAll: () => void;
   /** Money in and money moved, listed beside the spending. Absent where only spending is shown. */
   money?: LedgerMoney;
+  /** Opens search in the list's place. */
+  onSearch?: () => void;
+  /** Search has just been closed, so focus goes back to its button. */
+  focusSearch?: boolean;
 }) {
+  const searchButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusSearch) searchButton.current?.focus();
+  }, []);
   const [seeAll, setSeeAll] = useState(false);
   const [filter, setFilter] = useState<LedgerFilter>('all');
   const onlyUncategorised = uncategorisedIn !== null;
@@ -171,6 +181,11 @@ export function RecentList({
           <span className="note" aria-live="polite">
             {refreshing ? 'Updating…' : null}
           </span>
+          {onSearch !== undefined && !onlyUncategorised && (
+            <button ref={searchButton} type="button" className="disclosure" onClick={onSearch}>
+              Search
+            </button>
+          )}
           {onlyUncategorised ? (
             <button type="button" className="disclosure" onClick={onShowAll}>
               Show all
@@ -321,14 +336,7 @@ function LedgerRow({ line, direction, onEdit, verb }: { line: LedgerLine; direct
           <span className="recent-payee" style={{ textDecoration: struck }}>
             {line.title}
           </span>
-          {line.private && (
-            <span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--ink-2)' }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="5" y="11" width="14" height="10" rx="2" />
-                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-              </svg>
-            </span>
-          )}
+          {line.private && <PrivateLock />}
           <span className="recent-meta" style={{ flexBasis: '100%' }}>
             <span>{line.sub}</span>
             {line.voided && <Pill tone="due">Voided</Pill>}
@@ -345,11 +353,23 @@ function LedgerRow({ line, direction, onEdit, verb }: { line: LedgerLine; direct
   );
 }
 
+/** A private line carries a lock. */
+export function PrivateLock() {
+  return (
+    <span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--ink-2)' }}>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * The direction of a line of the ledger in a round tile, as the board draws it: an arrow in, an arrow out, or two arrows for a move. The
  * arrow is the second signal after the sign and the word; the tile's colour is the third and is never the only one (LI-I16).
  */
-function DirectionTile({ direction }: { direction: 'in' | 'out' | 'move' }) {
+export function DirectionTile({ direction }: { direction: 'in' | 'out' | 'move' }) {
   const path =
     direction === 'in' ? 'M17 7 7 17M7 8v9h9' : direction === 'out' ? 'M7 17 17 7M8 7h9v9' : 'M7 8h13M16 4l4 4-4 4M17 16H4M8 12l-4 4 4 4';
   return (

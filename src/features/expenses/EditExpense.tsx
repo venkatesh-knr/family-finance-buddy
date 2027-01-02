@@ -32,7 +32,7 @@ export interface ExpensePatch {
 }
 
 /** Minor units back into something a person can edit: 45175 → "451.75". */
-function toInput(minor: bigint, currency: string): string {
+export function toInput(minor: bigint, currency: string): string {
   const exponent = minorUnitExponent(currency);
   const negative = minor < 0n;
   const digits = (negative ? -minor : minor).toString().padStart(exponent + 1, '0');
@@ -46,12 +46,15 @@ export function EditExpense({
   onSave,
   onVoid,
   onCancel,
+  onDuplicate,
 }: {
   expense: Expense;
   listing: ExpenseListing;
   onSave: (patch: ExpensePatch) => Promise<void>;
   onVoid: () => Promise<void>;
   onCancel: () => void;
+  /** Copies this entry into the quick add, for the next one of the same. Absent where it cannot be copied. */
+  onDuplicate?: () => void;
 }) {
   const currency = expense.amount.currency;
   const [amount, setAmount] = useState(() => toInput(expense.amount.minor, currency));
@@ -162,6 +165,11 @@ export function EditExpense({
           <button type="button" className="note underline" onClick={onCancel}>
             Cancel
           </button>
+          {onDuplicate !== undefined && (
+            <button type="button" className="note underline" onClick={onDuplicate}>
+              Add another like this
+            </button>
+          )}
         </div>
 
         {isMine && (

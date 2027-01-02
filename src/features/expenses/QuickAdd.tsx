@@ -8,12 +8,13 @@
  */
 
 import { Select } from '../../ui/Select.tsx';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatIsoDate, isIsoDate } from '../../lib/dates.ts';
 import { money, parseAmountToMinor } from '../../lib/money.ts';
 import { todayInIst } from '../../repo/expenses.ts';
-import type { ExpenseListing } from '../../repo/types.ts';
+import type { Expense, ExpenseListing } from '../../repo/types.ts';
 import { Button, Field, Problem } from '../../ui/primitives.tsx';
+import { toInput } from './EditExpense.tsx';
 import type { useExpenses } from './useExpenses.ts';
 
 /** How many category chips are offered before "More": the ones this household files under most. */
@@ -22,9 +23,12 @@ const CHIPS = 4;
 export function QuickAdd({
   listing,
   onAdd,
+  copy = null,
 }: {
   listing: ExpenseListing;
   onAdd: (expense: Parameters<ReturnType<typeof useExpenses>['add']>[0]) => Promise<void>;
+  /** An entry to fill the form from, for the next one of the same. A new `nonce` fills it again. */
+  copy?: { nonce: number; expense: Expense } | null;
 }) {
   // A contributor may only file under their own name, so they are offered only
   // their own name. The policy would refuse anything else; a form that offered
@@ -58,6 +62,29 @@ export function QuickAdd({
    * entry rather than a mode somebody is left in.
    */
   const [personal, setPersonal] = useState(false);
+
+  // Everything the form holds is taken from the entry but the date, which is today. Nothing is written until Add.
+  const amountBox = useRef<HTMLInputElement>(null);
+  const [notCopied, setNotCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (copy === null) return;
+    const { expense } = copy;
+    const member = selectableMembers.find((each) => each.id === expense.member.id)?.id ?? listing.viewer.memberId;
+    setAmount(toInput(expense.amount.minor, expense.amount.currency));
+    setPayee(expense.payee ?? '');
+    setCategoryId(listing.categories.some((each) => each.id === expense.categoryId && !each.isArchived) ? (expense.categoryId ?? '') : '');
+    setDate(todayInIst());
+    setMemberId(member);
+    setPersonal(expense.visibility === 'personal' && member === listing.viewer.memberId);
+    setProblem(null);
+    const dropped = [
+      ...(member === expense.member.id ? [] : ['it is filed as yours, not ' + expense.member.displayName + '’s']),
+      ...(expense.categoryId === null || listing.categories.some((each) => each.id === expense.categoryId && !each.isArchived) ? [] : ['its category is archived, so none is set']),
+    ];
+    setNotCopied(dropped.length === 0 ? null : `Not copied as it was: ${dropped.join('; ')}.`);
+    amountBox.current?.scrollIntoView({ block: 'center' });
+    amountBox.current?.focus();
+  }, [copy?.nonce]);
 
   const currency = listing.household.baseCurrency;
   const symbol = currency === 'INR' ? '₹' : currency;
@@ -137,6 +164,7 @@ export function QuickAdd({
         setAmount('');
         setPayee('');
         setPersonal(false);
+        setNotCopied(null);
       } catch (error) {
         setProblem(error instanceof Error ? error.message : 'Could not save that.');
       } finally {
@@ -166,6 +194,7 @@ export function QuickAdd({
             <span className="qa-row">
               <span aria-hidden="true">{symbol}</span>
               <input
+                ref={amountBox}
                 type="text"
                 inputMode="decimal"
                 placeholder="0"
@@ -325,6 +354,8 @@ export function QuickAdd({
           </div>
         )}
       </form>
+
+      {notCopied !== null && <p className="note mt-2" role="status">{notCopied}</p>}
 
       {problem !== null && (
         <div className="mt-3">
