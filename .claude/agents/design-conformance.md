@@ -63,6 +63,10 @@ When two documents disagree, this is the order. Say which one you applied.
    `docs/design/simple-layout.md` (the simpler layout decided on 7 November 2026: tabs per class on Holdings with All first, flat
    sections, underline fields in steps, Mine first; **its section 4a decides which board each screen follows**, and its section 5 says
    which parts of `holdings.md` and `tokens.md` it supersedes; colours and themes do not change),
+   `docs/design/home-page.md` (the public home page a signed-out visitor sees, invite only; decided by the owner on 2 January 2027; rules `HP-…`;
+   built in three PRs, so read `conformance.md` for which parts are; for that page only, its section 4 colours and heading face and
+   `docs/design/home-page-prototype.html`, the approved design for its look, words, order and movement, apply in place of `tokens.md`; where
+   the prototype and the document differ the document is the authority),
    `docs/design/commercial-launch.md` (selling the app: sign-up, billing, data protection and support; **proposed, decided by
    nobody, not scheduled and not built**, so nothing is expected of the code, and it reverses a line of `CLAUDE.md` that stands until
    the owner decides its section 12: never report the code for not following it, nor `CLAUDE.md` for disagreeing with it). Each is

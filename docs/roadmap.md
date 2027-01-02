@@ -68,6 +68,7 @@ codes work end to end; the schema-wide policy checks pass.** After this gate, st
 | 4.7 | Scheduled health check | 4.5 | Actions job: the site answers, the last backup is under 26 hours old, the last price fetch is under 2 days old (read from the backup job's own log or an anon-safe status, never with the secret key). A failure opens an issue. |
 | 4.8 | To fix list | board merged | Board: `OverviewDailyUse`, phone 3. One list gathering stale prices, missing renewal dates, unclosed months, import lines waiting for a decision and missing card statements; each with its consequence, one action and a one-week snooze (per viewer, stored on `user_account` or a small table with the usual checklist). Overview's Needs attention shows the first two and a count. |
 | 4.9 | States and accessibility audit | — | A checklist in `docs/design/` of every screen's empty, loading, error, success and permission-denied states, and chart text alternatives; fix the gaps found as small PRs. Owner tests on a real Android and iOS phone. |
+| 4.19 | Public home page, invite only | — | **Built next**, before the security slices and the other open v0.4 items (the owner, 2 January 2027). `docs/design/home-page.md`. Three PRs: design, the page, then the sample app, calculator and pages. No migration. |
 
 Start order: 4.1–4.4 now (no dependencies; already prompted), 4.6's design doc now, then 4.5 once storage is
 confirmed, then 4.7, 4.8 (after the boards are in the canvas), 4.9 alongside.

@@ -279,6 +279,12 @@ the same ones. If one looks wrong, ask; do not assume the list is current.
 
 ## Where the last session stopped
 
+**2 January 2027.** The public home page (roadmap 4.19) comes next, from `SampleDoc/Roadmap/home-page-prompt.md`: three
+PRs, waiting for the owner after each. PR 1 (`docs/home-page-design`, docs only) is the design. Next: PR 2, the page,
+after the owner settles the claims in `docs/design/home-page.md` section 9. After the home page:
+`SampleDoc/Roadmap/security-prompt.md`. Backups have still never succeeded (the secrets are not set).
+
+
 > Rewrite this at the end of every session, on the branch you were working on.
 
 - **Environment:** local (the MSI, Windows). **31 December 2026, the investments track, step 3 of 4** (`docs/design/investments.md`; one PR per step, wait for the owner after each). Merged through #295: recovery slices A and B and the holdings export are live; a real recovery code has not yet been used against the live project. Branch `inv/us-etfs`: part C, US ETFs, no migration. Open for the owner: the 0.001-unit tolerance in `position.ts` (a proposal is in the design document) and the `proposed` Departures. The nightly backup and health runs fail until the owner does the setup in `docs/runbook-restore.md`. Next is step 4: recovery slices C and D, the rest of 4.9, the v0.4 gate.
