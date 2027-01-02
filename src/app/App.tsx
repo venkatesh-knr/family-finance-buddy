@@ -11,7 +11,7 @@
  * supabase/tests, and they hold whether or not this file is running.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccountsTab } from '../features/money/AccountsTab.tsx';
 import { MoneyScreen } from '../features/money/MoneyScreen.tsx';
 import { usePostRecurring } from './usePostRecurring.ts';
@@ -49,6 +49,38 @@ import {
 } from './preferences.ts';
 import { AccountMenu } from './AccountMenu.tsx';
 import { ScreenBar } from './ScreenBar.tsx';
+import { isPublicAddress, publicPage } from './publicRoute.ts';
+
+// The public home page is its own chunk, with its stylesheet and font: somebody signed in never downloads it (HP-I15).
+const HomePage = lazy(() => import('../features/home/HomePage.tsx').then((m) => ({ default: m.HomePage })));
+
+/** Opened from the home screen, as an installed app, and not in a browser tab. */
+const isInstalled = (): boolean => window.matchMedia('(display-mode: standalone)').matches;
+
+/** What a signed-out visitor sees at the address showing (publicRoute.ts): the home page, Sign in or the invite form. */
+function SignedOut({ email }: { email: string | null }) {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => {
+      setHash(window.location.hash);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, []);
+
+  const standalone = isInstalled();
+  const page = publicPage(hash, { standalone });
+  if (page === 'home') {
+    return (
+      <Suspense fallback={<p className="note px-[var(--gutter)] py-11">Starting…</p>}>
+        <HomePage />
+      </Suspense>
+    );
+  }
+  return <SignInScreen stage="signed-out" email={email} join={page === 'join'} homeLink={!standalone} />;
+}
 
 /**
  * Household is gone as a destination of its own; administering who belongs to
@@ -101,9 +133,16 @@ export function App() {
   const [displayCurrency, setDisplayCurrency] = useDeviceChoice(DISPLAY_CURRENCY, '');
   const { screen, params, setScreen } = useScreen();
 
+  const wasSignedIn = useRef(false);
   const refreshAuth = useCallback(async () => {
     try {
-      setAuth(await currentAuthState());
+      const next = await currentAuthState();
+      // Signing out returns to Sign in, not to the home page (HP-I4), whichever way the session ended.
+      if (next.stage === 'signed-out' && wasSignedIn.current) {
+        window.history.replaceState(window.history.state, '', '#/sign-in');
+      }
+      wasSignedIn.current = next.stage !== 'signed-out';
+      setAuth(next);
       setProblem(null);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Could not read the session.');
@@ -137,6 +176,11 @@ export function App() {
     return <p className="note px-[var(--gutter)] py-11">Starting…</p>;
   }
 
+  if (auth.stage === 'signed-out') {
+    return <SignedOut email={auth.email} />;
+  }
+
+  // A half-finished sign-in shows its step whatever the address (HP-I5).
   if (auth.stage !== 'signed-in') {
     return <SignInScreen stage={auth.stage} email={auth.email} />;
   }
@@ -212,6 +256,12 @@ function SignedIn({
   // what is worth showing for what is left.
   const screen = allowedScreen(role, requestedScreen);
   const homeScreen = screensFor(role)[0] ?? 'summary';
+  // A public address is nobody's screen once signed in: it becomes the role's first one (HP-I3). Waits for the role.
+  useEffect(() => {
+    if (role === null || !isPublicAddress(window.location.hash)) return;
+    window.history.replaceState(window.history.state, '', `#/${homeScreen}`);
+    setScreen(homeScreen);
+  }, [role, homeScreen, params, setScreen]);
   const SCREENS = useMemo(
     () => screensFor(role).flatMap((id) => ALL_SCREENS.filter(([screenId]) => screenId === id)),
     [role],

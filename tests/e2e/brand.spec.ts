@@ -49,7 +49,7 @@ test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('the sign-in screen shows the mark large with the name below it, and says famfinast', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#/sign-in');
     const heading = page.getByRole('heading', { name: 'famfinast' });
     await expect(heading).toBeVisible({ timeout: 30_000 });
     const mark = heading.locator('img.signin-logo-mark:visible');

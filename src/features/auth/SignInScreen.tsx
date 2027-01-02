@@ -3,8 +3,8 @@
  *
  * There is no link to a sign-up form anywhere on this screen, because there is
  * no sign-up form: accounts exist only by accepting an invite, and the backend
- * has public registration disabled. A stranger who finds the URL sees this and
- * can get no further.
+ * has public registration disabled. A stranger who finds the URL sees the home
+ * page or this, and can get no further.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -23,7 +23,19 @@ import { Button, Card, Field, PasswordField, Problem } from '../../ui/primitives
 import { codeAcceptedLeft, markCodeAccepted, markSecondFactorPassed } from '../recovery/marks.ts';
 import { CodeAccepted, UseRecoveryCode } from './RecoverySignIn.tsx';
 
-export function SignInScreen({ stage, email }: { stage: AuthStage; email: string | null }) {
+export function SignInScreen({
+  stage,
+  email,
+  join = false,
+  homeLink = false,
+}: {
+  stage: AuthStage;
+  email: string | null;
+  /** The invite form, at #/join. */
+  join?: boolean;
+  /** A way back to the home page: not offered in the installed app, which has none. */
+  homeLink?: boolean;
+}) {
   // Held here and in the tab, so the screen that says a code was accepted outlasts the session being read again under it.
   const [accepted, setAccepted] = useState<number | null>(codeAcceptedLeft);
 
@@ -41,10 +53,10 @@ export function SignInScreen({ stage, email }: { stage: AuthStage; email: string
   }
   if (stage === 'needs-totp-enrolment') return <EnrolTotp email={email} />;
   if (stage === 'needs-totp-code') return <PresentCode email={email} onRecovered={setAccepted} />;
-  return <PasswordForm />;
+  return <PasswordForm join={join} homeLink={homeLink} />;
 }
 
-function Frame({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
+function Frame({ title, blurb, homeLink, children }: { title: string; blurb: string; homeLink?: boolean; children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-[420px] flex-col justify-center gap-4.5 px-[var(--gutter)] py-11">
       <div className="flex flex-col gap-1.5">
@@ -52,25 +64,37 @@ function Frame({ title, blurb, children }: { title: string; blurb: string; child
         <p className="note">{blurb}</p>
       </div>
       <Card title={title}>{children}</Card>
+      {homeLink === true && (
+        <a className="note self-center underline" href="#/home">
+          Back to the home page
+        </a>
+      )}
     </main>
   );
 }
 
-function PasswordForm() {
-  const [redeeming, setRedeeming] = useState(false);
-  if (redeeming) {
+function PasswordForm({ join, homeLink }: { join: boolean; homeLink: boolean }) {
+  if (join) {
     return (
       <RedeemInvite
+        homeLink={homeLink}
         onDone={() => {
-          setRedeeming(false);
+          window.location.hash = '#/sign-in';
         }}
       />
     );
   }
-  return <SignInForm onRedeem={() => { setRedeeming(true); }} />;
+  return (
+    <SignInForm
+      homeLink={homeLink}
+      onRedeem={() => {
+        window.location.hash = '#/join';
+      }}
+    />
+  );
 }
 
-function SignInForm({ onRedeem }: { onRedeem: () => void }) {
+function SignInForm({ onRedeem, homeLink }: { onRedeem: () => void; homeLink: boolean }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -94,7 +118,7 @@ function SignInForm({ onRedeem }: { onRedeem: () => void }) {
   );
 
   return (
-    <Frame title="Sign in" blurb="Accounts here are created by invitation only.">
+    <Frame title="Sign in" blurb="Accounts here are created by invitation only." homeLink={homeLink}>
       <form className="flex flex-col gap-3.5" onSubmit={(event) => void submit(event)}>
         <Field
           label="Email"
@@ -139,7 +163,7 @@ function SignInForm({ onRedeem }: { onRedeem: () => void }) {
  * a code has no account, so every other screen is out of reach. It is the one
  * route into this system that does not start with an account already existing.
  */
-function RedeemInvite({ onDone }: { onDone: () => void }) {
+function RedeemInvite({ onDone, homeLink }: { onDone: () => void; homeLink: boolean }) {
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -181,7 +205,7 @@ function RedeemInvite({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <Frame title="Use an invite code" blurb="This is how an account is created here.">
+    <Frame title="Use an invite code" blurb="This is how an account is created here." homeLink={homeLink}>
       <form className="flex flex-col gap-3.5" onSubmit={(event) => void submit(event)}>
         <Field
           label="Invite code"

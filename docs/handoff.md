@@ -280,8 +280,11 @@ the same ones. If one looks wrong, ask; do not assume the list is current.
 ## Where the last session stopped
 
 **2 January 2027.** The public home page (roadmap 4.19) comes next, from `SampleDoc/Roadmap/home-page-prompt.md`: three
-PRs, waiting for the owner after each. PR 1 (`docs/home-page-design`, docs only) is the design. Next: PR 2, the page,
-after the owner settles the claims in `docs/design/home-page.md` section 9. After the home page:
+PRs, waiting for the owner after each. PR 1 is the design, PR 2 (`feat/home-page`) the page; PR 3, the sample app,
+the calculator and the pages, comes next. Also that day: backups run from the private repository and a restore drill
+and a hand-opened copy passed; a scheduled backup is still to be confirmed, and the health check is left failing on an
+old price until the owner decides about demo households. The local test browser is one version behind Playwright.
+After the home page:
 `SampleDoc/Roadmap/security-prompt.md`. Backups have still never succeeded.
 
 Later the same day the owner brought slice 4.10 forward (`feat/backups-private-repo`): the jobs now live in

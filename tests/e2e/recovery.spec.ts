@@ -191,7 +191,7 @@ test.describe('at sign-in, with the password given and the authenticator lost', 
     let reply: { status: number; body: unknown } = { status: 400, body: { error: 'That code is not right.', remaining: 3 } };
     await page.route('**/functions/v1/recover-sign-in', (route) => answer(route, reply.status, reply.body));
 
-    await page.goto('/');
+    await page.goto('/#/sign-in');
     await page.getByLabel('Email', { exact: true }).fill(process.env['E2E_EMAIL'] ?? '');
     await page.getByLabel('Password', { exact: true }).fill(process.env['E2E_PASSWORD'] ?? '');
     await page.getByRole('button', { name: 'Continue' }).click();

@@ -49,7 +49,7 @@ setup('authenticate', async ({ page }) => {
   // the codes cannot be read (docs/design/recovery.md: the suite's saved sign-in is not disturbed).
   await page.route('**/rest/v1/recovery_code*', (route) => route.abort());
 
-  await page.goto('/');
+  await page.goto('/#/sign-in');
 
   await page.getByLabel('Email', { exact: true }).fill(email!);
   // `exact` matters: the reveal control beside this input is labelled
