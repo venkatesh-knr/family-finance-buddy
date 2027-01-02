@@ -93,6 +93,11 @@ for (const width of [360, 390, 412]) {
         .map((c) => `${String(Math.round(c.left))},${String(Math.round(c.top))}`);
     });
     expect(over).toEqual([]);
+    // Nor is a label covered: the leaf is behind them.
+    for (const chip of await page.locator('.hp-chip').all()) {
+      await chip.scrollIntoViewIfNeeded();
+      expect(await chip.evaluate((el) => { const box = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); })).toBe(true);
+    }
   });
 }
 
