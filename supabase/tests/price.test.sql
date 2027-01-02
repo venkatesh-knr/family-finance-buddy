@@ -43,10 +43,12 @@ insert into public.instrument (id, household_id, name, kind, currency, exposure_
    'A fund with a feed', 'mutual_fund', 'INR', 'INR');
 
 -- Two fetches for one date: a published NAV that was later revised.
+-- Under an identifier no feed publishes, and every read below asks for it alone: the monthly restore drill runs this
+-- suite over the live prices, where the table is far from empty.
 insert into public.price (source, external_id, as_of_date, value, currency, fetched_at) values
-  ('amfi', 'INF209K01Z15', date '2026-09-08', 123.4567, 'INR', timestamptz '2026-09-09 06:00+05:30'),
-  ('amfi', 'INF209K01Z15', date '2026-09-08', 123.9999, 'INR', timestamptz '2026-09-10 06:00+05:30'),
-  ('amfi', 'INF209K01Z15', date '2026-09-07', 122.1000, 'INR', timestamptz '2026-09-08 06:00+05:30');
+  ('amfi', 'TEST-PRICE-ONLY', date '2026-09-08', 123.4567, 'INR', timestamptz '2026-09-09 06:00+05:30'),
+  ('amfi', 'TEST-PRICE-ONLY', date '2026-09-08', 123.9999, 'INR', timestamptz '2026-09-10 06:00+05:30'),
+  ('amfi', 'TEST-PRICE-ONLY', date '2026-09-07', 122.1000, 'INR', timestamptz '2026-09-08 06:00+05:30');
 
 -- ═══════════════════════════════ nobody may write one (3)
 
@@ -97,14 +99,14 @@ set local request.jwt.claim.sub to 'fa110000-0000-4000-8000-000000000001';
 set local request.jwt.claims   to '{"sub":"fa110000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is(
-  (select count(*)::int from public.price),
+  (select count(*)::int from public.price where external_id = 'TEST-PRICE-ONLY'),
   3,
   'a member reads every price, because a published NAV is public knowledge'
 );
 
 select is(
   (select value::text from public.price
-    where as_of_date = date '2026-09-08'
+    where external_id = 'TEST-PRICE-ONLY' and as_of_date = date '2026-09-08'
     order by fetched_at desc limit 1),
   '123.999900',
   'the most recently fetched figure for a date wins, and the earlier one is still there'
@@ -113,7 +115,8 @@ select is(
 -- ═══════════════════ precision the money type could not hold (1)
 
 select is(
-  (select value::text from public.price where as_of_date = date '2026-09-07'),
+  (select value::text from public.price
+    where external_id = 'TEST-PRICE-ONLY' and as_of_date = date '2026-09-07'),
   '122.100000',
   'a NAV keeps its decimals: rounded to paise it would carry the rounding into every valuation'
 );
