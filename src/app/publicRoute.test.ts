@@ -20,6 +20,14 @@ describe('publicPage — what a signed-out visitor sees at an address (docs/desi
     expect(publicPage('#/join', installed)).toBe('join');
   });
 
+  it('HP-I16: opens a live page by its name, in a browser or the installed app, and no other draft', () => {
+    for (const who of [browser, installed]) {
+      expect(publicPage('#/security', who)).toBe('security');
+      expect(publicPage('#/about', who)).toBe('about');
+      for (const hash of ['#/terms', '#/privacy', '#/refunds', '#/contact', '#/report']) expect(publicPage(hash, who)).toBe('sign-in');
+    }
+  });
+
   it('HP-I4: opens the installed app on Sign in', () => {
     for (const hash of ['', '#/home', '#/home?section=faq']) expect(publicPage(hash, installed)).toBe('sign-in');
   });
@@ -35,7 +43,7 @@ describe('homeSection', () => {
 
 describe('isPublicAddress — HP-I3: a signed-in person at one of these is taken to their first screen', () => {
   it('is true of the public addresses alone', () => {
-    for (const hash of ['#/home', '#/home?section=faq', '#/sign-in', '#/join']) expect(isPublicAddress(hash)).toBe(true);
+    for (const hash of ['#/home', '#/home?section=faq', '#/sign-in', '#/join', '#/security', '#/about']) expect(isPublicAddress(hash)).toBe(true);
     for (const hash of ['', '#/money', '#/overview']) expect(isPublicAddress(hash)).toBe(false);
   });
 });

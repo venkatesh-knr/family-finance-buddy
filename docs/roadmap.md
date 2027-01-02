@@ -70,7 +70,7 @@ opened a stored copy.** After this gate, stage 7 (real data) may start.
 | 4.8 | To fix list | board merged | Board: `OverviewDailyUse`, phone 3. One list gathering stale prices, missing renewal dates, unclosed months, import lines waiting for a decision and missing card statements; each with its consequence, one action and a one-week snooze (per viewer, stored on `user_account` or a small table with the usual checklist). Overview's Needs attention shows the first two and a count. |
 | 4.9 | States and accessibility audit | — | A checklist in `docs/design/` of every screen's empty, loading, error, success and permission-denied states, and chart text alternatives; fix the gaps found as small PRs. Owner tests on a real Android and iOS phone. |
 | 4.10 | Backup jobs in the private repository, size check, 7/4/12 retention | 4.5 | **Built** (`ops/backups-repo/`), ahead of the home page's PR 2 because no backup exists yet. The owner copies the workflows and sets the secrets. No migration. |
-| 4.19 | Public home page, invite only | — | **Built next**, before the security slices and the other open v0.4 items (the owner, 2 January 2027). `docs/design/home-page.md`. Three PRs: design, the page, then the sample app, calculator and pages. No migration. |
+| 4.19 | Public home page, invite only | — | **Built** (the third part waits to be merged), before the security slices and the other open v0.4 items (the owner, 2 January 2027). `docs/design/home-page.md`. Three PRs: design, the page, then the sample app, calculator and pages. No migration. |
 
 Start order: 4.1–4.4 now (no dependencies; already prompted), 4.6's design doc now, then 4.5 once storage is
 confirmed, then 4.7, 4.8 (after the boards are in the canvas), 4.9 alongside.

@@ -45,6 +45,13 @@ const ICONS = {
   cup: 'M5 8h11v6a5 5 0 0 1-11 0zM16 9h3v4h-3',
   car: 'M4 16v-4l2-5h12l2 5v4zM4 12h16',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  book: 'M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-5a2 2 0 0 0-2 2',
+  health: 'M12 5v14M5 12h14',
+  bill: 'm13 3-8 11h6l-1 7 8-11h-6z',
+  tax: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  eyeOff: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M4 3l16 18',
+  incoming: 'M18 6 6 18M6 9v9h9',
+  outgoing: 'm6 18 12-12M9 6h9v9',
 } as const;
 
 export type IconName = keyof typeof ICONS;

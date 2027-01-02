@@ -58,6 +58,8 @@ That is the minimum, and it is the whole of it.
 | Independence progress | `role="img"`, "{n} per cent of today's target", `FireReadout.tsx:426` | none |
 | Independence projection | `role="img"`, `FireReadout.tsx:518` | A1 (the same question) |
 | Budget bar | "{n} percent of the plan spent, {m} percent of the month gone", `budgetView.tsx:419` | none |
+| Home page calculator | `role="img"`, the starting age and where savings meet the amount needed, `Calculator.tsx` | none |
+| Home page sample charts | Hidden from a screen reader: the figures are written beside each, `SampleApp.tsx` | none |
 
 ## The gaps, in the order worth fixing
 

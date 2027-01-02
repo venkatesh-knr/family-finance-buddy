@@ -12,6 +12,10 @@ import '@fontsource/outfit/latin-700.css';
 import './home.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { homeSection } from '../../app/publicRoute.ts';
+import { Calculator } from './Calculator.tsx';
+import { PAGES, type LivePageId } from './pageList.ts';
+import { LIVE_PAGES } from './pages.tsx';
+import { SampleApp } from './SampleApp.tsx';
 import markOnForest from '../../ui/brand/famfinast-mark-on-forest.svg';
 import wordmarkOnForest from '../../ui/brand/famfinast-wordmark-on-forest.svg';
 import { Icon, Leaf, PROMISES, type IconName } from './art.tsx';
@@ -38,9 +42,10 @@ const toSection = (id: string, behavior: ScrollBehavior): void => {
 };
 
 /** A link to a part of this page: the address changes, so Back returns, and pressing it again still scrolls. */
-function SectionLink({ id, children, onGo }: { id: string; children: React.ReactNode; onGo?: () => void }) {
+function SectionLink({ id, children, onGo, className }: { id: string; children: React.ReactNode; onGo?: () => void; className?: string }) {
   return (
     <a
+      className={className}
       href={`#/home?section=${id}`}
       onClick={() => {
         onGo?.();
@@ -131,9 +136,9 @@ function Hero() {
             <a className="hp-btn" href="#/join">
               I have an invite
             </a>
-            <a className="hp-btn is-quiet" href="#/sign-in">
-              Sign in
-            </a>
+            <SectionLink id="try" className="hp-btn is-quiet">
+              Try the sample
+            </SectionLink>
           </div>
           <small className="hp-hero-note">No bank passwords. No ads. Works on phone, tablet and computer.</small>
         </div>
@@ -306,6 +311,9 @@ function Security() {
             </div>
           )}
         </div>
+        <p className="hp-more">
+          <a href="#/security">Read the full security page</a>
+        </p>
       </div>
     </section>
   );
@@ -370,7 +378,7 @@ const QUESTIONS: readonly (readonly [string, string])[] = [
   ['Do you connect to my bank?', 'No. You type entries or open a statement on your own device. We never ask for a bank or broker password.'],
   ['Can my family see everything I enter?', 'Only what you share. An entry marked private can be opened by you alone, and not by the household’s owner.'],
   ['Is this investment advice?', 'No. The app shows your own figures and calculations with their assumptions. It never tells you what to buy or sell, and we earn nothing from your investments.'],
-  ['Where is my data kept?', 'The live database is in Mumbai.'],
+  ['Where is my data kept?', 'The live database is in Mumbai. The security page also says what we cannot promise.'],
   ['What if I lose my phone?', 'Use one of the ten recovery codes you were given when you set up sign-in, then add a new authenticator.'],
   ['Which files can it read?', 'Statements from supported banks and cards, mutual fund account statements, and files from Zerodha and INDmoney.'],
   ['Can I take my data out?', 'Yes. You can download reports as a workbook, and your investments as one file.'],
@@ -396,13 +404,42 @@ function Questions() {
   );
 }
 
-export function HomePage() {
-  // A section named in the address is scrolled to: on arrival, and when Back or a link changes it.
+/** `page` is the live page to show, or null for the home page itself. */
+export function HomePage({ page }: { page: LivePageId | null }) {
+  const Page = page === null ? null : LIVE_PAGES[page];
+  // The tab is named for the page, and gets its own name back on leaving.
+  useEffect(() => {
+    const named = PAGES.find((p) => p.id === page);
+    if (named === undefined) return;
+    const before = document.title;
+    document.title = `${named.title} · famfinast`;
+    return () => {
+      document.title = before;
+    };
+  }, [page]);
+  // Where the reader was on the home page, to come back to after a page.
+  const left = useRef(0);
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (page !== null) return;
+    const remember = () => {
+      left.current = window.scrollY;
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', remember);
+    };
+  }, [page]);
+  // A section named in the address is scrolled to: on arrival, and when Back or a link changes it. A page starts at its
+  // top with the keyboard in it.
   useEffect(() => {
     const go = (behavior: ScrollBehavior) => {
       const section = homeSection(window.location.hash);
       if (section !== null) toSection(section, behavior);
-      else window.scrollTo({ top: 0 });
+      else if (page !== null) {
+        window.scrollTo({ top: 0 });
+        article.current?.focus({ preventScroll: true });
+      } else window.scrollTo({ top: left.current });
     };
     go('auto');
     const onHash = () => {
@@ -412,12 +449,21 @@ export function HomePage() {
     return () => {
       window.removeEventListener('hashchange', onHash);
     };
-  }, []);
+  }, [page]);
 
   return (
     <div className="hp">
       <Header />
       <main>
+        {Page !== null ? (
+          <article className="hp-page" ref={article} tabIndex={-1}>
+            <a className="hp-page-back" href="#/home" onClick={() => { left.current = 0; }}>
+              ← Home
+            </a>
+            <Page />
+          </article>
+        ) : (
+          <>
         <Hero />
         <section className="hp-strip" aria-label="What we promise">
           <ul className="hp-in">
@@ -429,9 +475,11 @@ export function HomePage() {
             ))}
           </ul>
         </section>
+        <SampleApp />
         <Features />
         <Family />
         <How />
+        <Calculator />
         <Security />
         <Pricing />
         <Questions />
@@ -453,6 +501,8 @@ export function HomePage() {
             </div>
           </div>
         </section>
+          </>
+        )}
       </main>
       <footer className="hp-footer">
         <div className="hp-in">
@@ -467,6 +517,14 @@ export function HomePage() {
                 <SectionLink key={id} id={id}>
                   {label}
                 </SectionLink>
+              ))}
+            </div>
+            <div>
+              <h3>Trust and company</h3>
+              {PAGES.filter((p) => p.live).map((p) => (
+                <a key={p.id} href={`#/${p.id}`}>
+                  {p.id === 'about' ? 'About' : p.title}
+                </a>
               ))}
             </div>
             <div>

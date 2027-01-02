@@ -3,7 +3,9 @@
  * Pure: the hash and whether this is the installed app are passed in. The app's own screens stay with route.ts.
  */
 
-export type PublicPage = 'home' | 'sign-in' | 'join';
+import { livePageIds, type LivePageId } from '../features/home/pageList.ts';
+
+export type PublicPage = 'home' | 'sign-in' | 'join' | LivePageId;
 
 const parts = (hash: string): { readonly name: string; readonly query: URLSearchParams } => {
   const [name = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
@@ -14,6 +16,8 @@ const parts = (hash: string): { readonly name: string; readonly query: URLSearch
 export function publicPage(hash: string, { standalone }: { readonly standalone: boolean }): PublicPage {
   const { name } = parts(hash);
   if (name === 'join') return 'join';
+  // A live page opens in the installed app too: it was asked for by name.
+  if (livePageIds.includes(name)) return name as LivePageId;
   if (name === '' || name === 'home') return standalone ? 'sign-in' : 'home';
   return 'sign-in';
 }
@@ -24,5 +28,5 @@ export function homeSection(hash: string): string | null {
 }
 
 export function isPublicAddress(hash: string): boolean {
-  return ['home', 'sign-in', 'join'].includes(parts(hash).name);
+  return ['home', 'sign-in', 'join', ...livePageIds].includes(parts(hash).name);
 }

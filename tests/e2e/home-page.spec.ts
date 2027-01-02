@@ -53,7 +53,7 @@ test('HP-I9, HP-I10: nothing offers an account, and every link on the page goes 
   for (const href of targets) {
     const section = /^#\/home\?section=(\w+)$/.exec(href)?.[1];
     if (section !== undefined) expect(sections).toContain(section);
-    else expect(['#/home', '#/sign-in', '#/join']).toContain(href);
+    else expect(['#/home', '#/sign-in', '#/join', '#/security', '#/about']).toContain(href);
   }
 });
 
@@ -143,10 +143,151 @@ for (const scheme of ['light', 'dark'] as const) {
     const out = await page.evaluate(() =>
       [...document.querySelectorAll('.hp :is(h1, h2, h3, p, a, button, summary, li, b, .hp-price)')]
         // The decorative phone and drawings, and the closed menu, are not text a reader can lose.
-        .filter((el) => el.closest('[aria-hidden="true"]') === null && el.getClientRects().length > 0)
+        // The sample's category chips scroll sideways inside their own row, as the app's do.
+        .filter((el) => el.closest('[aria-hidden="true"], .hp-filter') === null && el.getClientRects().length > 0)
         .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
         .map((el) => `${el.tagName} ${(el.textContent ?? '').slice(0, 40)}`),
     );
     expect(out).toEqual([]);
   });
 }
+
+const sample = (page: Page) => page.getByRole('region', { name: 'Sample app screen' });
+
+test('the sample works by itself: tabs, a holding, the filter, hidden amounts, and not one request', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const requests: string[] = [];
+  // The site's own font files arrive when a weight is first drawn; anything else would be the sample asking for something.
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.resourceType() !== 'font' || url.host !== new URL(page.url()).host) requests.push(url.href);
+  });
+  const phone = page.locator('.hp-sample');
+  const screen = sample(page);
+  await expect(screen).toContainText('₹1,16,600');
+  await phone.getByRole('button', { name: 'Health', exact: true }).click();
+  await expect(screen).toContainText('Dental treatment');
+  await expect(screen).not.toContainText('Family dinner');
+  await phone.getByRole('button', { name: 'Holdings', exact: true }).click();
+  await phone.getByRole('button', { name: /Nifty 50 index fund/ }).click();
+  await expect(screen).toContainText('2,614.208');
+  await expect(screen).toBeFocused();
+  await phone.getByRole('button', { name: 'Hide amounts' }).click();
+  await expect(screen).not.toContainText('₹');
+  await phone.getByRole('button', { name: 'Show amounts' }).click();
+  await phone.getByRole('button', { name: 'More', exact: true }).click();
+  for (const name of ['Calendar', 'Tax', 'Insurance', 'Property']) {
+    await phone.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await expect(screen.getByRole('button', { name: '‹ More' })).toBeVisible();
+    await screen.getByRole('button', { name: '‹ More' }).click();
+  }
+  await page.getByRole('button', { name: 'What do we own, and what do we owe?' }).click();
+  await expect(screen).toContainText('₹89.2L');
+  await phone.getByRole('button', { name: 'Mine' }).click();
+  await expect(screen).toContainText('₹27.5L');
+  await phone.getByRole('button', { name: 'FIRE', exact: true }).click();
+  const before = await screen.locator('em').first().textContent();
+  for (let i = 0; i < 6; i += 1) await phone.getByRole('button', { name: 'Invest ₹10,000 more' }).click();
+  await expect(screen.locator('em').first()).not.toHaveText(before ?? '');
+  expect(requests).toEqual([]);
+});
+
+test('HP-I17: the calculator answers as the sliders move, and says it is not advice', async ({ page }) => {
+  await page.goto('/');
+  const calc = page.locator('#hp-calc');
+  await expect(calc.locator('.hp-answer')).toHaveText(/^Age \d+$/);
+  await expect(calc).toContainText('Not a forecast or advice.');
+  await page.getByRole('slider', { name: 'Invested so far' }).fill('20000000');
+  await page.getByRole('slider', { name: 'Household spending a month' }).fill('20000');
+  await expect(calc.locator('.hp-answer')).toHaveText('Already there');
+  await page.getByRole('slider', { name: 'Invested so far' }).fill('0');
+  await page.getByRole('slider', { name: 'Invested every month' }).fill('0');
+  await expect(calc.locator('.hp-answer')).toHaveText('Not within 50 years');
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+});
+
+test('HP-I10, HP-I16: every link under the footer’s pages opens that page, with no blank and no draft', async ({ page }) => {
+  await page.goto('/');
+  for (const [link, title] of [['Security', 'Security'], ['About', 'About famfinast']] as const) {
+    await page.locator('.hp-footer').getByRole('link', { name: link, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page).toHaveTitle(`${title} · famfinast`);
+    await expect(page.locator('.hp-page')).not.toContainText(/\[blank|\bdraft\b/i);
+  }
+  await page.getByRole('link', { name: '← Home' }).click();
+  await expect(heading(page)).toBeVisible();
+  await page.getByRole('link', { name: 'Read the full security page' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Security' })).toBeInViewport();
+  await page.getByRole('navigation', { name: 'Main' }).or(page.locator('.hp-footer')).getByRole('link', { name: 'Pricing' }).last().click();
+  await expect(page.getByRole('heading', { name: 'One price for the whole household' })).toBeInViewport();
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`HP-I13: the live pages in ${scheme} at 360px: no sideways scroll and no accessibility fault`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const name of ['security', 'about']) {
+      await page.goto(`/#/${name}`);
+      await expect(page.locator('.hp-page h1')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations.map((v) => v.id)).toEqual([]);
+    }
+  });
+}
+
+for (const width of [1366, 1920]) {
+  test(`at ${String(width)}px the header’s logo and button line up with the content’s edges`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(heading(page)).toBeVisible();
+    const edges = (selector: string) => page.locator(selector).first().evaluate((el) => { const box = el.getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; });
+    const [left, right] = await edges('#hp-features .hp-in');
+    expect((await edges('.hp-header .hp-logo'))[0]).toBe(left);
+    expect((await edges('.hp-header .hp-btn'))[1]).toBe(right);
+  });
+}
+
+test('a section jumped to keeps square corners', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Main' }).or(page.locator('.hp-footer')).getByRole('link', { name: 'Pricing' }).last().press('Enter');
+  await expect(page.locator('#hp-pricing')).toBeFocused();
+  await expect(page.locator('#hp-pricing')).toHaveCSS('border-radius', '0px');
+});
+
+test('HP-I13: at 200% text on a phone, nothing in the sample covers its neighbour or is cut off', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 360, height: 780 });
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('Page.enable');
+  await browser.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  await page.goto('/');
+  const phone = page.locator('.hp-sample');
+  for (const tab of ['Overview', 'Money', 'Holdings', 'FIRE', 'More']) {
+    await phone.getByRole('button', { name: tab, exact: true }).click();
+    const faults = await phone.evaluate((root) => {
+      const edge = root.getBoundingClientRect();
+      const out = [...root.querySelectorAll('.hp-body :is(b, strong, button, span, small, em), .hp-tabs button')]
+        .filter((el) => el.closest('.hp-filter, [aria-hidden="true"]') === null && el.getClientRects().length > 0)
+        .filter((el) => el.getBoundingClientRect().right > edge.right - 4 || (el.matches('.hp-tabs button, b, strong') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0))
+        .map((el) => `${el.tagName} ${(el.textContent ?? '').slice(0, 30)}`);
+      const boxes = [...root.querySelectorAll('.hp-stepper > *')].map((el) => el.getBoundingClientRect());
+      const over = boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      return over ? [...out, 'the stepper overlaps'] : out;
+    });
+    expect(faults, tab).toEqual([]);
+  }
+});
+
+test('a page opens with the keyboard in it, and Back returns to where the reader was', async ({ page }) => {
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Read the full security page' });
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await link.press('Enter');
+  await expect(page.locator('.hp-page')).toBeFocused();
+  await page.goBack();
+  await expect(heading(page)).toBeAttached();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 100);
+});
