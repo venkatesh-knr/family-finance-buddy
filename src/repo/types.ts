@@ -154,6 +154,8 @@ export interface Expense {
   /** Stored native. Never overwritten with a converted figure. */
   readonly amount: Money;
   readonly payee: string | null;
+  /** The account or card it was paid from, where known: a statement import says, typing does not. */
+  readonly accountId: Uuid | null;
   readonly method: PaymentMethod | null;
   readonly note: string | null;
   readonly isVoided: boolean;

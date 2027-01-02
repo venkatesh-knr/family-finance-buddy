@@ -15,6 +15,7 @@ import { JoinHousehold } from '../household/JoinHousehold.tsx';
 import type { LastMonthView } from '../money/lastMonth.ts';
 import { ContributorMonth } from '../money/ContributorMonth.tsx';
 import { MonthSurface } from '../money/MonthSurface.tsx';
+import { SearchPanel } from '../money/SearchPanel.tsx';
 import { PlanCard, SpentHero, useBudgetComparison } from './budgetView.tsx';
 import { EditExpense, type ExpensePatch } from './EditExpense.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
@@ -41,6 +42,11 @@ export function ExpensesScreen({
   // "File them" on the plan: the ledger shows only the entries with no category in the period the plan was
   // showing, until it is left.
   const [uncategorisedIn, setUncategorisedIn] = useState<{ start: string; end: string } | null>(null);
+
+  // Search takes the place of the Recent list until it is closed.
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [copy, setCopy] = useState<{ nonce: number; expense: ExpenseRow } | null>(null);
 
   /**
    * The rates this household has recorded.
@@ -112,7 +118,7 @@ export function ExpensesScreen({
   const reading = displayCurrency === '' ? (listing.household.baseCurrency ?? 'INR') : displayCurrency;
 
   const quickAdd = listing.viewer.canRecord ? (
-    <QuickAdd listing={listing} onAdd={add} />
+    <QuickAdd listing={listing} onAdd={add} copy={copy} />
   ) : (
     <Card title="Quick add">
       <p className="note">
@@ -173,6 +179,7 @@ export function ExpensesScreen({
           {...(money?.actions === undefined ? {} : { actions: money.actions })}
           onFile={(period) => {
             setUncategorisedIn(period);
+            setSearching(false);
           }}
         />
       )}
@@ -193,23 +200,50 @@ export function ExpensesScreen({
           onCancel={() => {
             setEditing(null);
           }}
+          // The quick add takes the household's own currency only, so an entry in another is not offered as one to copy.
+          {...(listing.viewer.canRecord && editing.amount.currency === listing.household.baseCurrency
+            ? {
+                onDuplicate: () => {
+                  setCopy((was) => ({ nonce: (was?.nonce ?? 0) + 1, expense: editing }));
+                  setEditing(null);
+                },
+              }
+            : {})}
         />
       )}
 
-      <RecentList
-        listing={listing}
-        today={today}
-        onEdit={listing.viewer.canRecord ? setEditing : null}
-        privacy={privacy}
-        refreshing={refreshing}
-        live={live}
-        liveDetail={liveDetail}
-        uncategorisedIn={uncategorisedIn}
-        onShowAll={() => {
-          setUncategorisedIn(null);
-        }}
-        {...(money === undefined ? {} : { money })}
-      />
+      {searching ? (
+        <SearchPanel
+          listing={listing}
+          today={today}
+          privacy={privacy}
+          onEdit={listing.viewer.canRecord ? setEditing : null}
+          onClose={() => {
+            setSearching(false);
+            setSearched(true);
+          }}
+          {...(money === undefined ? {} : { money })}
+        />
+      ) : (
+        <RecentList
+          listing={listing}
+          today={today}
+          onEdit={listing.viewer.canRecord ? setEditing : null}
+          privacy={privacy}
+          refreshing={refreshing}
+          live={live}
+          liveDetail={liveDetail}
+          uncategorisedIn={uncategorisedIn}
+          onShowAll={() => {
+            setUncategorisedIn(null);
+          }}
+          {...(money === undefined ? {} : { money })}
+          onSearch={() => {
+            setSearching(true);
+          }}
+          focusSearch={searched}
+        />
+      )}
     </div>
   );
 }

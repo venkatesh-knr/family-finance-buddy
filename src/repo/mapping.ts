@@ -173,6 +173,7 @@ export function toExpense(raw: unknown, membersById: ReadonlyMap<string, Member>
     date: requireIsoDate(row['txn_date'], 'expense_txn.txn_date'),
     amount: money(toBigIntExact(row['amount_minor'], 'expense_txn.amount_minor'), currency),
     payee: optionalString(row['payee'], 'expense_txn.payee'),
+    accountId: optionalString(row['account_id'], 'expense_txn.account_id'),
     method: methodRaw === null ? null : requireOneOf<PaymentMethod>(methodRaw, PAYMENT_METHODS, 'expense_txn.method'),
     note: optionalString(row['note'], 'expense_txn.note'),
     isVoided: optionalString(row['voided_at'], 'expense_txn.voided_at') !== null,

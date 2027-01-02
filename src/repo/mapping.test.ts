@@ -22,6 +22,11 @@ const row = {
 };
 
 describe('toExpense', () => {
+  it('keeps the account an entry was paid from, and none where none is said', () => {
+    expect(toExpense({ ...row, account_id: 'a-9' }, membersById).accountId).toBe('a-9');
+    expect(toExpense({ ...row, account_id: null }, membersById).accountId).toBeNull();
+  });
+
   it('maps a row into a domain object with money as minor units', () => {
     const expense = toExpense(row, membersById);
     expect(expense.amount.minor).toBe(248000n);
