@@ -1,9 +1,9 @@
 name: health
 
 # A daily look that the things which fail quietly have not. Runs in the PRIVATE backups repository
-# (ops/backups-repo/README.md): the site answers and is the app, the newest backup is under 26 hours old, and the
-# newest price was fetched under 2 days ago. A failure opens ONE issue here, which reaches the owner's email;
-# a healthy run closes it. Only the time of the newest price row is read from the database, never a figure.
+# (ops/backups-repo/README.md): the site answers and is the app, the newest backup is under 26 hours old, and, if any
+# holding is priced by a feed, the newest price was fetched under 35 days ago. A failure opens ONE issue here, which reaches the owner's email;
+# a healthy run closes it. From the database only the time of the newest price row and a count of holdings' feeds are read, never a figure.
 # 03:00 UTC is 08:30 in India, about six hours after the nightly backup.
 
 on:
@@ -46,7 +46,7 @@ jobs:
           node-version: 22
 
       # Each reading may fail on its own: a failed look is "no reading", which the verdict counts as a problem.
-      - name: Take the three readings
+      - name: Take the readings
         env:
           SITE_URL: https://venkatesh-knr.github.io/family-finance-buddy/
           URL: ${{ secrets.BACKUP_DATABASE_URL }}
@@ -60,10 +60,13 @@ jobs:
           echo "LAST_BACKUP_AT=$backup" >> "$GITHUB_ENV"
 
           price=""
+          feeds=""
           if [ -n "$URL" ]; then
+            feeds="$(psql "$URL" -At -c "select count(*) from public.instrument where price_source is not null" 2>/dev/null || true)"
             price="$(psql "$URL" -At -c "select to_char(max(fetched_at) at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from public.price where source <> 'manual'" 2>/dev/null || true)"
           fi
           echo "LAST_PRICE_FETCH_AT=$price" >> "$GITHUB_ENV"
+          echo "PRICED_BY_FEED=$feeds" >> "$GITHUB_ENV"
 
       - name: Judge
         id: judge

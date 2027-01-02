@@ -763,3 +763,8 @@ The plan is `docs/design/investments.md`. All nine as recommended.
   repository's Actions logs are public. Nightly dumps are kept 7 daily, 4 weekly and 12 monthly.
 - **S3 in Mumbai is reconsidered before any household outside the family joins.**
 - **The v0.4 gate also needs a scheduled backup to have succeeded and the owner to have opened a stored copy.**
+
+## What the health check asks of prices (2 January 2027, the owner)
+
+- **Prices are checked only when a holding is priced by a feed, and may be 35 days old.** They are fetched only when a
+  person presses refresh on Holdings, so a 2-day limit raised an alarm about nothing. This amends slice 4.7.
