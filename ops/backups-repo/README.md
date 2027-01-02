@@ -22,7 +22,7 @@ Never send anyone, and never commit, a password, the connection string or the `A
    ```
 2. **Encryption key**, on your own machine: `winget install FiloSottile.age`, open a new PowerShell window, then
    `age-keygen -o "$HOME\famfinast-backup-key.txt"`. Keep the file's contents in your password manager and on paper;
-   without it no backup can be opened. The `age1...` line it prints is the public key.
+   without it no backup can be opened. The `age1...` line it prints is the public key. Either kind works, `age1...` or the post-quantum `age1pq1...` (about 2,000 characters); opening a backup of the second needs `age` 1.3 or later.
 3. **Create the private repository** `family-finance-buddy-backups` on GitHub, **Private**, with a README.
 4. **Copy the workflows into it.** In PowerShell:
    ```powershell
@@ -62,7 +62,8 @@ No token is needed: each workflow uses the private repository's own.
 ## Keeping it current
 
 **After a migration is applied to the live database, set `APP_COMMIT` to the commit that holds it.** Otherwise the
-restore drill builds an older schema and fails, which is the reminder. Update the workflow files by copying them
-again when this directory changes.
+restore drill builds an older schema and fails, which is the reminder. When this directory changes, copy each changed
+file over its twin (`Copy-Item <here>\.github\workflows\backup.yml <there>\.github\workflows\backup.yml`), then commit and
+push there. Copying the `.github` folder again would nest a second one inside the first.
 
 GitHub gives a private repository a monthly allowance of free Actions minutes; these use a small part of it.
