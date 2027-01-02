@@ -1,0 +1,129 @@
+name: backup
+
+# The nightly backup. Runs in the PRIVATE backups repository (ops/backups-repo/README.md); its source is in famfinast.
+# 20:30 UTC is 02:00 in India. pg_dump as the read-only backup_reader role, encrypted to the owner's public key,
+# stored as a release of this repository with its own token. Kept: 7 daily, 4 weekly, 12 monthly.
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    inputs:
+      accept_smaller:
+        description: 'Store it even if it is under half the size of the last one (after clearing data on purpose)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # gh would otherwise work out the repository from the checkout, which is the public one.
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  dump:
+    name: Dump, check, encrypt, store, prune
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Everything the backup needs has been set
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+          COMMIT: ${{ vars.APP_COMMIT }}
+        run: |
+          missing=""
+          [ -n "$URL" ] || missing="$missing secret:BACKUP_DATABASE_URL"
+          [ -n "$KEY" ] || missing="$missing variable:BACKUP_AGE_PUBLIC_KEY"
+          printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || missing="$missing variable:APP_COMMIT(40-characters)"
+          if [ -n "$missing" ]; then
+            echo "::error::The backup is not set up. Missing:$missing"
+            exit 1
+          fi
+          case "$KEY" in
+            age1*) ;;
+            *) echo "::error::BACKUP_AGE_PUBLIC_KEY must be an age public key beginning age1. Never put the private key here."; exit 1 ;;
+          esac
+
+      # This repository holds no code of its own. It runs the app repository's scripts at the one commit APP_COMMIT
+      # names, so nothing changes here until the owner says so.
+      - name: Check out famfinast at the pinned commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: venkatesh-knr/family-finance-buddy
+          ref: ${{ vars.APP_COMMIT }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      # The server is PostgreSQL 17; a dump needs a client of the same major version or newer.
+      - name: Install the PostgreSQL 17 client and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17 age
+
+      - name: Dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: bash scripts/backup-dump.sh "$BACKUP_DATABASE_URL" "$RUNNER_TEMP/famfinast.dump"
+
+      - name: Encrypt to the owner's public key, and remove the plaintext
+        env:
+          KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          file="$RUNNER_TEMP/famfinast-$stamp.dump.age"
+          age -r "$KEY" -o "$file" "$RUNNER_TEMP/famfinast.dump"
+          shred -u "$RUNNER_TEMP/famfinast.dump" || rm -f "$RUNNER_TEMP/famfinast.dump"
+          head -c 21 "$file" | grep -q '^age-encryption.org/v1' || { echo "::error::The file is not an age file."; exit 1; }
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          echo "FILE=$file" >> "$GITHUB_ENV"
+
+      - name: It is not empty, nor under half the last good one
+        env:
+          ACCEPT_SMALLER: ${{ inputs.accept_smaller }}
+        run: |
+          tags="$(gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName')"
+          last="$(printf '%s\n' "$tags" | node scripts/backup-releases.mjs latest)"
+          last_bytes=""
+          if [ -n "$last" ] && [ "$ACCEPT_SMALLER" != "true" ]; then
+            last_bytes="$(gh release view "$last" --json assets --jq '.assets[0].size // empty')"
+          fi
+          node scripts/backup-releases.mjs size "$(wc -c < "$FILE" | tr -d ' ')" "$last_bytes"
+
+      # A release asset, not a commit: a deleted release is gone, where a deleted file stays in history for good.
+      - name: Store it, and read it back
+        run: |
+          tag="backup-$STAMP"
+          gh release create "$tag" "$FILE" --title "backup $STAMP" \
+            --notes "An age-encrypted pg_dump of the public schema, data only. Restore: docs/runbook-restore.md in family-finance-buddy."
+          gh release download "$tag" --dir "$RUNNER_TEMP/check" --pattern '*.age'
+          if ! cmp -s "$FILE" "$RUNNER_TEMP/check/$(basename "$FILE")"; then
+            gh release delete "$tag" --yes --cleanup-tag
+            echo "::error::The stored copy is not what was sent, so it was removed. Nothing was pruned."
+            exit 1
+          fi
+
+      # Only after the new one is stored and checked. What goes is decided by scripts/lib/backup-retention.mjs.
+      - name: Prune
+        run: |
+          gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' \
+            | node scripts/backup-releases.mjs prune > "$RUNNER_TEMP/remove.txt"
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            echo "Deleting $tag"
+            gh release delete "$tag" --yes --cleanup-tag < /dev/null
+          done < "$RUNNER_TEMP/remove.txt"

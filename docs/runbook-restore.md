@@ -1,7 +1,7 @@
 # Backing up and restoring famfinast
 
-What is backed up, where it goes, how to set it up, and how to get the household's data back. This is slice 4.5
-of `docs/roadmap.md`. The v0.4 gate says: **a restore has been rehearsed and the policy suite is green on the
+What is backed up, where it goes, how to set it up, and how to get the household's data back. These are slices 4.5
+and 4.10 of `docs/roadmap.md`. The v0.4 gate says: **a restore has been rehearsed and the policy suite is green on the
 restored copy.** The drill below is that rehearsal; the section "The monthly manual restore" is the half only the
 owner can do.
 
@@ -10,9 +10,11 @@ owner can do.
 | Part | What it does | Where |
 |---|---|---|
 | `backup_reader` | A role that can read every row of `public` and change nothing. It bypasses row-level security, because a dump has to see every household. | `supabase/migrations/20261211120000_backup_reader.sql`, tested by `supabase/tests/backup_reader.test.sql` |
-| Nightly backup | `pg_dump` as that role, encrypted with `age` to the owner's public key, stored as a release asset in a private repository for 30 days. 02:00 India time. | `.github/workflows/backup.yml` |
-| Monthly restore drill | Restores a fresh dump into a local stack that has every migration, checks that every table came back with the rows it had, and runs the whole policy suite on the restored copy. | `.github/workflows/restore-drill.yml`, `scripts/backup-drill.sh` |
-| The scripts | `backup-dump.sh`, `backup-restore.sh`, `backup-counts.sh`, `backup-compare-counts.mjs` | `scripts/` |
+| Nightly backup | `pg_dump` as that role, refused if empty or under half the last good one, encrypted with `age` to the owner's public key, stored as a release in a **private repository** and read back. Kept: 7 daily, 4 weekly, 12 monthly. 02:00 India time. | `ops/backups-repo/.github/workflows/backup.yml` |
+| Monthly restore drill | Restores a fresh dump into a local stack that has every migration, checks that every table came back with the rows it had, and runs the whole policy suite on the restored copy. | `ops/backups-repo/.github/workflows/restore-drill.yml`; on pull requests here, on seeded data only, `.github/workflows/restore-drill.yml` |
+| The scripts | `backup-dump.sh`, `backup-restore.sh`, `backup-counts.sh`, `backup-compare-counts.mjs`, `backup-releases.mjs` (what to keep, and the size check) | `scripts/` |
+
+Nothing that touches the live database runs in the public repository, whose logs anyone can read.
 
 ## What is, and is not, in a backup
 
@@ -32,55 +34,36 @@ which is in git.
 
 ## Setting it up (the owner, once)
 
-Nothing in the repository can do these, and none of them is a migration an assistant may apply.
+The steps, with the commands, are in **[`ops/backups-repo/README.md`](../ops/backups-repo/README.md)**. Nothing in this
+repository can do them. The migration that creates `backup_reader` (`20261211120000`) comes first and is applied
+with `db push`.
 
-1. **Apply the migration.** `npx.cmd supabase db push`, which creates the role with no password.
-2. **Give the role a password**, in the dashboard's SQL editor, with a long random one:
-   ```sql
-   alter role backup_reader with password '<a long random password>';
-   ```
-3. **Make the age key pair on your own machine, not in GitHub.** Install `age` (https://github.com/FiloSottile/age),
-   then:
-   ```
-   age-keygen -o famfinast-backup-key.txt
-   ```
-   It prints a public key beginning `age1`. **Keep `famfinast-backup-key.txt` offline** (a password manager's secure
-   note and a printed copy in the place the recovery codes will be kept), because **without it every backup is
-   unreadable, and with it anyone holding a backup can read the household.** Never put it in GitHub.
-4. **Create a private repository for the backups**, empty except for a README (a release needs at least one commit),
-   for example `family-finance-buddy-backups`.
-5. **Make a token for it:** Settings > Developer settings > Fine-grained tokens, repository access **only** that one
-   repository, permission **Contents: read and write**, and a one-year expiry (put the renewal in the calendar).
-6. **Find the connection string.** Supabase dashboard > Connect > the **Session pooler** (port 5432), which is
-   reachable from GitHub's runners over IPv4; the direct connection is IPv6-only unless the project has the paid IPv4
-   add-on. The user is `backup_reader.<project-ref>`. Test it from your machine with `psql` before trusting it.
-7. **Set four things** in this repository, Settings > Secrets and variables > Actions:
-   | Kind | Name | Value |
-   |---|---|---|
-   | Secret | `BACKUP_DATABASE_URL` | the session-pooler string for `backup_reader` |
-   | Secret | `BACKUP_REPO_TOKEN` | the token from step 5 |
-   | Variable | `BACKUP_REPO` | `<you>/<backups repo>` |
-   | Variable | `BACKUP_AGE_PUBLIC_KEY` | the `age1...` public key |
-8. **Run both workflows once by hand** (Actions > backup > Run workflow, then restore-drill). The first stores a
-   backup; the second proves it loads.
+**Keep the private key offline** (a password manager's secure note and a printed copy where the recovery codes are
+kept), because **without it every backup is unreadable, and with it anyone holding a backup can read the household.**
+Never put it in GitHub.
 
-`BACKUP_DATABASE_URL` and the token are used by these two workflows only and never at build time. Until step 7 is
-done the nightly run fails, on purpose, with a message naming what is missing.
+**If any of these were ever set in this public repository, delete them** (Settings > Secrets and variables > Actions):
+the secrets `BACKUP_DATABASE_URL` and `BACKUP_REPO_TOKEN`, and the variables `BACKUP_REPO` and
+`BACKUP_AGE_PUBLIC_KEY`. Then revoke the token, and give `backup_reader` a new password.
 
 ### Turning it off, or changing a password
 
-`alter role backup_reader with nologin;` stops the backup at once. A new password is the same `alter role` as step 2,
-followed by updating the secret. If the token or the connection string may have leaked, do both.
+`alter role backup_reader with nologin;` stops the backup at once. A new password is the same `alter role`, followed
+by updating the secret in the private repository. If the connection string may have leaked, do both.
+
+### When a backup is refused as too small
+
+A dump under half the size of the last one is not stored, and the run fails. If the data really did shrink (a demo
+household reset, say), run `backup` by hand with **accept_smaller** ticked. An empty dump is never stored.
 
 ## The daily health check
 
-`.github/workflows/health.yml` (roadmap slice 4.7) looks every morning, India time, at three things that fail quietly:
-the site answers and is the app; the newest backup in the backups repository is under 26 hours old; the newest
-non-manual price row was fetched under 2 days ago (the only thing it reads from the database, read as `backup_reader`:
-a time, never a figure). A failure opens **one** issue labelled `health`, naming what failed, and the next failing run
-comments on it; a healthy run closes it. The issue is the alert, which reaches your email through GitHub, so make sure
-notifications for this repository are on. It uses the same three settings as the backup, so until you have set them it
-fails and says no backup or price fetch could be found.
+`ops/backups-repo/.github/workflows/health.yml` (slice 4.7) looks every morning, India time, at three things that
+fail quietly: the site answers and is the app; the newest backup is under 26 hours old; the newest non-manual price
+row was fetched under 2 days ago (the only thing it reads from the database: a time, never a figure). A failure
+opens **one** issue labelled `health` in the private repository, and the next failing run comments on it; a healthy
+run closes it. The issue is the alert, which reaches your email through GitHub, so make sure notifications for that
+repository are on.
 
 ## Reading the monthly drill
 
@@ -90,6 +73,9 @@ It is green only if all of these held:
    passed through, and is named in the log).
 3. `supabase test db`, the same suite that gates the deploy, passed on the restored copy.
 4. The newest stored backup is an age file of about the size of a fresh dump.
+
+The log names each test file and its verdict and no more, because a failing test can print the rows it saw. To see
+why one failed, restore the same backup on your own machine.
 
 A red drill is the useful result. Open the run, read which step, and fix the cause before the next real need.
 
@@ -121,7 +107,7 @@ When the live project is lost or ruined. Take it slowly; nothing here is urgent 
    the data, not the credentials. Rehearse it once, with a spare project, before it is ever needed.*
 5. **Restore the data** into the new project as its owner:
    ```
-   I_AM_RESTORING_INTO=<the new project's host> bash scripts/backup-restore.sh restore.dump "<superuser URL>"
+   RESTORE_VERBOSITY=default I_AM_RESTORING_INTO=<the new project's host> bash scripts/backup-restore.sh restore.dump "<superuser URL>"
    ```
    The script empties `public` first and refuses a host that is not local unless it is named like this, so a stray
    paste cannot empty the live project. It restores with triggers off (`session_replication_role = replica`, set in the psql session that loads the data): no audit rows are written about the restore

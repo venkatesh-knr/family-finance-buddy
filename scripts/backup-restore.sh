@@ -30,7 +30,15 @@ case "${HOST}" in
     ;;
 esac
 
-psql "${URL}" -v ON_ERROR_STOP=1 -q <<'SQL'
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/backup-quietly.sh
+. "${HERE}/lib/backup-quietly.sh"
+
+# An error is reported by its code alone, never with the row it failed on. RESTORE_VERBOSITY=default shows all of it,
+# for a real recovery on your own machine.
+VERBOSITY="${RESTORE_VERBOSITY:-sqlstate}"
+
+quietly psql "${URL}" -v ON_ERROR_STOP=1 -v VERBOSITY="${VERBOSITY}" -q <<'SQL'
 set session_replication_role = replica;
 do $empty$
 declare t text;
@@ -54,5 +62,5 @@ SQL
 {
   echo "set session_replication_role = replica;"
   pg_restore --data-only --no-owner --file - "${DUMP}"
-} | psql "${URL}" -v ON_ERROR_STOP=1 --single-transaction -q
+} | quietly psql "${URL}" -v ON_ERROR_STOP=1 -v VERBOSITY="${VERBOSITY}" --single-transaction -q
 echo "Restored."
