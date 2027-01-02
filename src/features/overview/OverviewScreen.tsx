@@ -471,17 +471,10 @@ export function OverviewScreen({
 
   return (
     /*
-      One column on a phone, in the order the cards are written. From 1024px two
-      columns, placed explicitly so the order a phone reads does not change:
-      net worth and the assets on the left, the line on the right, the
-      allocations side by side (India and abroad), and what needs attention last
-      across the full width, as it is last on a phone (the owner, 15 November
-      2026). With no line to draw, the assets move into the right column, so that
-      it is not left empty. Each block keeps its own height, except the allocation cards, which are as
-      tall as their row (the owner, 1 January 2027). A wrapper with nothing in it takes no room.
+      One column at every width, in the order the cards are written, with what needs attention last (the
+      owner, 2 January 2027). A wrapper with nothing in it takes no room.
     */
     <>
-    {/* Above the grid, so it is first on a wide screen too, where the cards are placed by row. */}
     {listing !== null && (
       <div className="flex flex-col gap-2.5 empty:hidden mb-2.5">
         <RecoveryNotices
@@ -492,9 +485,9 @@ export function OverviewScreen({
         />
       </div>
     )}
-    <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:items-start">
+    <div className="flex flex-col gap-2.5">
       {problem !== null && (
-        <div className="lg:col-span-2">
+        <div>
           <Problem>{problem}</Problem>
         </div>
       )}
@@ -519,7 +512,7 @@ export function OverviewScreen({
         controls for one state is the problem the currency control was folded to
         avoid.
       */}
-      <div className="lg:col-start-1 lg:row-start-1">
+      <div>
         <Card
           lift
           title={`${whose(scope)} net worth`}
@@ -712,7 +705,7 @@ export function OverviewScreen({
 
       </div>
 
-      <div className="empty:hidden lg:col-start-2 lg:row-start-1 lg:row-span-2">
+      <div className="empty:hidden">
         <AssetsOverTime
           history={history}
           display={display}
@@ -726,7 +719,7 @@ export function OverviewScreen({
         What is held, per currency, at the stat step — 17px, not the hero's.
         Totalled in the currency each holding is priced in, untouched by any rate.
       */}
-      <div className={`flex flex-col gap-2.5 ${history.ok ? 'lg:col-start-1 lg:row-start-2' : 'lg:col-start-2 lg:row-start-1'}`}>
+      <div className="flex flex-col gap-2.5">
         {totals.length === 0 ? (
           <Card title="Assets">
             <p className="note">
@@ -911,7 +904,7 @@ export function OverviewScreen({
 
       </div>
 
-      <div className="flex flex-col gap-2.5 empty:hidden lg:col-span-2 lg:col-start-1 lg:grid lg:grid-cols-2 lg:items-start lg:[&>section:has(.alloc-layout)]:self-stretch">
+      <div className="flex flex-col gap-2.5 empty:hidden">
         {/*
           One card per currency, each as the board draws its one: "Allocation" and the currency with its total,
           the ring with the total inside it, and a row for each class. A ring cannot add rupees to dollars, so
@@ -1096,11 +1089,11 @@ export function OverviewScreen({
       </div>
 
       {/* The next five things that fall due, above what needs attention (calendar.md section 9, question 1). Draws nothing for a household with no dated record. */}
-      <div className="empty:hidden lg:col-span-2 lg:col-start-1">
+      <div className="empty:hidden">
         <ComingUp privacy={privacy} householdId={householdId} />
       </div>
 
-      <div className="flex flex-col gap-2.5 lg:col-span-2 lg:col-start-1">
+      <div className="flex flex-col gap-2.5">
         <ToFixCard facts={fixFacts} unreadable={fixMonth.failed} />
         <Card
           title="Needs attention"

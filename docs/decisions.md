@@ -27,7 +27,8 @@ an authoritative document, it says which and what.
 - **The since-inception chart plots assets, not net worth,** because there is no dated debt to subtract. It starts
   at the first month every holding has a reading and says what stopped it going further back. The contributed
   line and member attribution are deferred, not dropped.
-- **Overview alone is a two-column grid from 1024px, at a 1200px measure;** every other screen stays at 880px.
+- **Overview is one column at 880px, like every other screen** (2 January 2027). It replaces the two-column, 1200px
+  grid decided earlier, which left holes beside short cards and put the tabs somewhere else on this screen alone.
 - **Edit is a pencil that takes you to the editor** (caret in the first field, scrolled into view); a member is
   their initials in a ring of their colour, growing to two letters only where two collide.
 - **The duplicate privacy control on Overview was removed:** two controls for one state is the fault recorded for
