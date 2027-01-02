@@ -89,7 +89,11 @@ describe('the built index.html', () => {
   });
 
   it('names no http(s) or websocket origin but the Supabase project’s', () => {
-    const origins = new Set([...html.matchAll(/\b(?:https?|wss?):\/\/[^\s"'<>;)]+/g)].map((match) => match[0]));
+    // The one other address is the picture a shared link shows: a meta tag that a browser never fetches, whose address has to be absolute.
+    // It is the site's own file and is matched whole, so nothing else gets through with it.
+    const picture = '<meta property="og:image" content="https://venkatesh-knr.github.io/family-finance-buddy/og-image.png" />';
+    expect(html).toContain(picture);
+    const origins = new Set([...html.replace(picture, '').matchAll(/\b(?:https?|wss?):\/\/[^\s"'<>;)]+/g)].map((match) => match[0]));
     expect([...origins].sort()).toEqual(['https://abcdefghijklmnop.supabase.co', 'wss://abcdefghijklmnop.supabase.co']);
   });
 
