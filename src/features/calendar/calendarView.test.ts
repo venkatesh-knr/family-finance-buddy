@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CalendarEvent, EventKind } from '../../domain/calendar.ts';
 import { daysBetween } from '../../lib/dates.ts';
 import { money } from '../../lib/money.ts';
-import { agenda, comingUp, dayTitle, inScope, eventTile, filterLine, kindWord, monthsText, nothingDue, rangeText, sourceScreen, whenPhrase } from './calendarView.ts';
+import { agenda, comingUp, dayTitle, inScope, eventTile, filterLine, kindWord, monthsText, nothingDue, rangeText, sourceScreen, weekAhead, whenPhrase } from './calendarView.ts';
 
 const TODAY = '2026-11-16';
 
@@ -176,5 +176,41 @@ describe('the scope an event list is read in', () => {
   it('keeps a member’s own and the household’s in Mine, and everything in Household', () => {
     expect(inScope([mine, theirs, household], true, 'm1')).toEqual([mine, household]);
     expect(inScope([mine, theirs, household], false, 'm1')).toEqual([mine, theirs, household]);
+  });
+});
+
+describe('the next seven days', () => {
+  const inr = (minor: bigint) => money(minor, 'INR');
+  const events = [
+    event('2026-10-27', { kind: 'policy', amount: inr(1_800_000n) }),
+    event('2026-11-16', { kind: 'payment', amount: inr(2_200_000n) }),
+    event('2026-11-20', { kind: 'policy', amount: inr(3_300_000n) }),
+    event('2026-11-22', { kind: 'expected', amount: inr(14_000_000n) }),
+    event('2026-11-22', { kind: 'coupon', amount: money(4_000n, 'USD') }),
+    event('2026-11-23', { kind: 'payment', amount: inr(999n) }),
+  ];
+
+  it('counts today and the six days after it, money out apart from money in, and overdue apart from both', () => {
+    const week = weekAhead(events, 'INR');
+    expect(week.toPay).toEqual({ count: 2, base: inr(5_500_000n), others: [] });
+    expect(week.expected).toEqual({ count: 2, base: inr(14_000_000n), others: [money(4_000n, 'USD')] });
+    expect(week.overdue).toBe(1);
+  });
+
+  it('nets the household\'s own currency only, and never adds another to it', () => {
+    expect(weekAhead(events, 'INR').net).toEqual(inr(8_500_000n));
+    expect(weekAhead([event('2026-11-17', { amount: inr(500n) })], 'INR').net).toEqual(inr(-500n));
+  });
+
+  it('counts an event with no amount and says how many have none', () => {
+    const week = weekAhead([event('2026-11-17', { amount: null })], 'INR');
+    expect(week.toPay.count).toBe(1);
+    expect(week.withoutAmount).toBe(1);
+  });
+
+  it('does not call a renewal money coming in, assumed or set to happen', () => {
+    expect(weekAhead([event('2026-11-17', { kind: 'matures', renewsItself: true })], 'INR').expected.count).toBe(0);
+    expect(weekAhead([event('2026-11-17', { kind: 'matures', projected: true })], 'INR').expected.count).toBe(0);
+    expect(weekAhead([event('2026-11-17', { kind: 'matures' })], 'INR').expected.count).toBe(1);
   });
 });

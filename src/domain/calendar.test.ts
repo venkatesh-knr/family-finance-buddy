@@ -498,6 +498,14 @@ describe('a loan’s due day (calendar.md section 9, question 4)', () => {
   });
 });
 
+describe('a deposit that renews itself', () => {
+  it('says so on its maturity, so its date is not read as money coming in', () => {
+    const matures = (autoRenew: boolean) => read({ fixedIncome: [holding(deposit({ maturity: day('2026-12-10'), autoRenew }))] }).find((event) => event.kind === 'matures');
+    expect(matures(true)?.renewsItself).toBe(true);
+    expect(matures(false)?.renewsItself).toBeUndefined();
+  });
+});
+
 describe('a scheme’s maturity (calendar.md section 9, question 7; PPF first)', () => {
   const at = (over: Partial<SchemeSource> = {}, today = '2031-02-10', to = '2031-06-30') => read({ schemes: [scheme(over)] }, today, today, to);
 

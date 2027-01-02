@@ -4,9 +4,10 @@ import { hashFor } from '../../app/route.ts';
 import { calendarEvents, defaultWindow, type CalendarEvent } from '../../domain/calendar.ts';
 import { addDays, formatShortDate } from '../../lib/dates.ts';
 import { Loading, Problem } from '../../ui/primitives.tsx';
-import { agenda, filterLine, inScope, KIND_FILTERS, monthsText, nothingDue, weekdayName, type KindFilter } from './calendarView.ts';
+import { agenda, filterLine, inScope, KIND_FILTERS, monthsText, nothingDue, weekAhead, weekdayName, type KindFilter } from './calendarView.ts';
 import { EventRow } from './EventRow.tsx';
 import { ALL_SOURCES, useCalendar } from './useCalendar.ts';
+import { WeekStrip } from './WeekStrip.tsx';
 
 /** How far past the window the screen looks to know whether there is anything later, and whether the household has any dated record at all. */
 const FAR_DAYS = 3660;
@@ -95,6 +96,7 @@ export function CalendarScreen({ privacy, householdId }: { privacy: boolean; hou
           </span>
           <ScopeSwitch members={memberCount} label="Whose events" />
         </div>
+        {!noRecords && !nothingRead && <WeekStrip week={weekAhead(shown, data.baseCurrency)} privacy={privacy} partial={data.unread.length > 0} />}
         {!noRecords && (
           <div className="qa-chips cal-chips" role="group" aria-label="Show">
             {KIND_FILTERS.map((entry) => (

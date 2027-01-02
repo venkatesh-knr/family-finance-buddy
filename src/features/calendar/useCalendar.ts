@@ -27,6 +27,8 @@ export interface CalendarData {
   /** Who is looking, and the members there are, for the Mine and Household switch. Null until a read that carries them has answered. */
   readonly viewerMemberId: string | null;
   readonly members: readonly Member[];
+  /** The household's own currency, for the totals of the next seven days. */
+  readonly baseCurrency: string;
   readonly sources: CalendarSources;
   /** Holdings that are bonds, so a maturity wears the bond's tile and not the deposit's. */
   readonly bondIds: ReadonlySet<string>;
@@ -47,6 +49,7 @@ export function useCalendar(householdId: string | null): CalendarData {
   const [loading, setLoading] = useState(true);
   const [holdings, setHoldings] = useState<readonly Holding[]>([]);
   const [members, setMembers] = useState<readonly Member[]>([]);
+  const [baseCurrency, setBaseCurrency] = useState('INR');
   const [viewerMemberId, setViewerMemberId] = useState<string | null>(null);
   const [fixedIncome, setFixedIncome] = useState<FixedIncomeListing>({ terms: [], renewals: [] });
   const [policies, setPolicies] = useState<readonly InsurancePolicy[]>([]);
@@ -86,6 +89,9 @@ export function useCalendar(householdId: string | null): CalendarData {
       setHoldings([]);
       missed.push('deposits and bonds');
     }
+    // The household's own currency comes from whichever of the two reads that carry it answered.
+    const carries = holdingsRead.status === 'fulfilled' ? holdingsRead.value : planRead.status === 'fulfilled' ? planRead.value : null;
+    if (carries !== null) setBaseCurrency(carries.household.baseCurrency);
     if (termsRead.status === 'fulfilled') setFixedIncome(termsRead.value);
     else {
       setFixedIncome({ terms: [], renewals: [] });
@@ -149,5 +155,5 @@ export function useCalendar(householdId: string | null): CalendarData {
 
   const retirementIds = useMemo(() => new Set(sources.schemes.map((scheme) => scheme.id)), [sources]);
 
-  return { today, loading, viewerMemberId, members, sources, bondIds, retirementIds, unread, reload: () => void load() };
+  return { today, loading, viewerMemberId, members, baseCurrency, sources, bondIds, retirementIds, unread, reload: () => void load() };
 }
