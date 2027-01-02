@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The scheduled health check's last step (.github/workflows/health.yml; docs/roadmap.md slice 4.7).
+// The scheduled health check's last step (ops/backups-repo/.github/workflows/health.yml; docs/roadmap.md slices 4.7 and 4.10).
 // Readings come in as environment variables, the verdict goes out as lines and an exit code; the judging is
 // scripts/lib/health.mjs, which is tested. Prints problems as GitHub error annotations and as plain text for the issue.
 import { appendFileSync } from 'node:fs';

@@ -1,0 +1,104 @@
+name: restore-drill
+
+# A restore of the live data, rehearsed monthly. Runs in the PRIVATE backups repository (ops/backups-repo/README.md).
+# Dumps as backup_reader, restores into a local Supabase stack built from the migrations at APP_COMMIT, compares the
+# row counts and runs the policy suite on the restored copy. It prints table names and counts, never a row or a value.
+# It cannot decrypt a stored backup: the owner does that by hand each month (docs/runbook-restore.md).
+
+on:
+  schedule:
+    - cron: '0 21 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  LOCAL_SUPERUSER_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+jobs:
+  drill:
+    name: Restore into a local stack, compare, run the policy suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Everything the drill needs has been set
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          COMMIT: ${{ vars.APP_COMMIT }}
+        run: |
+          [ -n "$URL" ] || { echo "::error::Missing secret:BACKUP_DATABASE_URL"; exit 1; }
+          printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Missing variable:APP_COMMIT (40 characters)"; exit 1; }
+
+      - name: Check out famfinast at the pinned commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: venkatesh-knr/family-finance-buddy
+          ref: ${{ vars.APP_COMMIT }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - name: Install the PostgreSQL 17 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+
+      - name: Set up the Supabase CLI
+        uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
+        with:
+          version: 2.122.0
+
+      - name: Start a local stack, applying every migration
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector; then
+              exit 0
+            fi
+            echo "::warning::supabase start failed (attempt $attempt of 5)"
+            [ "$attempt" -lt 5 ] || exit 1
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            sleep $((attempt * 45))
+          done
+
+      - name: Rehearse the restore
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: bash scripts/backup-drill.sh "$BACKUP_DATABASE_URL" "$LOCAL_SUPERUSER_URL" "$RUNNER_TEMP"
+
+      # A failing test can print the rows it saw, so only each file's name and verdict reach the log.
+      - name: The policy suite on the restored copy
+        run: |
+          status=0
+          supabase test db > "$RUNNER_TEMP/pgtap.log" 2>&1 || status=$?
+          grep -E '\.sql \.+|^Result:|^Files=|^All tests successful|^Test Summary|Failed tests?:|Wstat' "$RUNNER_TEMP/pgtap.log" \
+            | sed 's/#.*//' || true
+          rm -f "$RUNNER_TEMP/pgtap.log"
+          exit "$status"
+
+      - name: The newest stored backup is an age file of a believable size
+        run: |
+          tag="$(gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' | node scripts/backup-releases.mjs latest)"
+          [ -n "$tag" ] || { echo "::error::No backup has been stored yet."; exit 1; }
+          gh release download "$tag" --dir "$RUNNER_TEMP/stored" --pattern '*.age'
+          f="$(ls "$RUNNER_TEMP"/stored/*.age | head -n 1)"
+          head -c 21 "$f" | grep -q '^age-encryption.org/v1' || { echo "::error::$tag is not an age file."; exit 1; }
+          echo "Newest stored backup: $tag."
+          node scripts/backup-releases.mjs size "$(wc -c < "$f" | tr -d ' ')" "$(wc -c < "$RUNNER_TEMP/drill.dump" | tr -d ' ')"
+
+      - name: Stop the stack
+        if: always()
+        run: supabase stop --no-backup

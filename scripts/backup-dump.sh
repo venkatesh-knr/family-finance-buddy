@@ -17,7 +17,11 @@ set -euo pipefail
 URL="${1:?Usage: backup-dump.sh <database-url> <out.dump>}"
 OUT="${2:?Usage: backup-dump.sh <database-url> <out.dump>}"
 
-pg_dump "${URL}" \
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/backup-quietly.sh
+. "${HERE}/lib/backup-quietly.sh"
+
+quietly pg_dump "${URL}" \
   --format=custom --data-only --schema=public \
   --no-owner --no-privileges --no-comments \
   --file "${OUT}"

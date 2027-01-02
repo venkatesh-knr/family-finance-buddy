@@ -10,7 +10,11 @@ set -euo pipefail
 
 URL="${1:?Usage: backup-counts.sh <database-url>}"
 
-psql "${URL}" -v ON_ERROR_STOP=1 -At -F $'\t' -c "
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/backup-quietly.sh
+. "${HERE}/lib/backup-quietly.sh"
+
+quietly psql "${URL}" -v ON_ERROR_STOP=1 -At -F $'\t' -c "
   select c.relname,
          (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text
     from pg_class c

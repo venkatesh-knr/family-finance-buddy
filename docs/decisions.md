@@ -756,3 +756,10 @@ The plan is `docs/design/investments.md`. All nine as recommended.
 - **Its dark theme is deep green,** not the app's navy.
 - **Pages with undecided details stay hidden:** Terms, Privacy, Cancellation and refunds, Contact and grievance,
   and Report a security problem are written but not live until their blanks are decided and a lawyer has read them.
+
+## Where the backups are kept (2 January 2027, the owner)
+
+- **A private GitHub repository, plus a monthly copy the owner keeps offline.** The jobs run there too, because this
+  repository's Actions logs are public. Nightly dumps are kept 7 daily, 4 weekly and 12 monthly.
+- **S3 in Mumbai is reconsidered before any household outside the family joins.**
+- **The v0.4 gate also needs a scheduled backup to have succeeded and the owner to have opened a stored copy.**

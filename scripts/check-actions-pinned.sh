@@ -37,7 +37,7 @@ while IFS= read -r line; do
     printf '  ✗ %s:%s uses %s — pin it to a 40-character commit SHA.\n' "$file" "$lineno" "$ref"
     fail=1
   fi
-done < <(grep -rn "uses:" .github/workflows/ || true)
+done < <(grep -rn "uses:" .github/workflows/ ops/backups-repo/.github/workflows/ || true)
 
 if [ "$fail" -ne 0 ]; then
   printf '\n  A tag or branch is mutable: the action that runs tomorrow need not be\n'
@@ -47,5 +47,5 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-count="$(grep -rc "uses:" .github/workflows/ | awk -F: '{ n += $2 } END { print n }')"
+count="$(grep -rc "uses:" .github/workflows/ ops/backups-repo/.github/workflows/ | awk -F: '{ n += $2 } END { print n }')"
 printf '  ✓ All %s GitHub Actions are pinned to a commit.\n' "$count"

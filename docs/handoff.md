@@ -282,7 +282,11 @@ the same ones. If one looks wrong, ask; do not assume the list is current.
 **2 January 2027.** The public home page (roadmap 4.19) comes next, from `SampleDoc/Roadmap/home-page-prompt.md`: three
 PRs, waiting for the owner after each. PR 1 (`docs/home-page-design`, docs only) is the design. Next: PR 2, the page,
 after the owner settles the claims in `docs/design/home-page.md` section 9. After the home page:
-`SampleDoc/Roadmap/security-prompt.md`. Backups have still never succeeded (the secrets are not set).
+`SampleDoc/Roadmap/security-prompt.md`. Backups have still never succeeded.
+
+Later the same day the owner brought slice 4.10 forward (`feat/backups-private-repo`): the jobs now live in
+`ops/backups-repo/`, and wait for the owner to follow its README. The security prompt's docs PR (slices 4.11 to 4.18)
+is still to do. Issue 286 in this repository was opened by the old health check and will not close itself.
 
 
 > Rewrite this at the end of every session, on the branch you were working on.
