@@ -979,7 +979,7 @@ Sessions are short-lived with rotating refresh tokens, revocable from a device l
 
 **No open front door** — _Layer 05_
 
-Public sign-up disabled. Accounts are created only by accepting a single-use, expiring invite. This alone removes most automated abuse: the app has no registration endpoint to attack, and a stranger who finds the URL sees only a login screen and can't get past it.
+Public sign-up disabled. Accounts are created only by accepting a single-use, expiring invite. This alone removes most automated abuse: the app has no registration endpoint to attack, and a stranger who finds the URL sees only the public home page and a sign-in screen and can't get past it.
 
 **Harden the page itself** — _Layer 06_
 

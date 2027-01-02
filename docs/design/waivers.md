@@ -97,3 +97,22 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 
 ## investments.md
 
+## home-page.md
+
+- HP-I1 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I2 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I3 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I4 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I5 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I6 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I7 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I8 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I9 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I10 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I11 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I12 — not built: the home page (roadmap 4.19) lands in PR 3 of docs/design/home-page.md — 2027-01-02
+- HP-I13 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I14 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I15 — not built: the home page (roadmap 4.19) lands in PR 2 of docs/design/home-page.md — 2027-01-02
+- HP-I16 — not built: the home page (roadmap 4.19) lands in PR 3 of docs/design/home-page.md — 2027-01-02
+- HP-I17 — not built: the home page (roadmap 4.19) lands in PR 3 of docs/design/home-page.md — 2027-01-02

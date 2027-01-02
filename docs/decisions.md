@@ -745,3 +745,14 @@ The plan is `docs/design/investments.md`. All nine as recommended.
 7. **A ninth decimal in a stated count is rounded to 8 places and said.** A purchase with 9 places is refused.
 8. **The member confirms which US tickers are ETFs,** ticked beforehand only where INDmoney's own name says "ETF".
 9. **Order: A, C, B,** because B waits for the owner's file.
+
+## A home page before sign-in (2 January 2027, the owner)
+
+- **A signed-out visitor sees a public home page,** which leads to Sign in or "I have an invite". Accounts are still
+  made only by invite: there is no public sign-up. It is slice 4.19 of `docs/roadmap.md`, built before the security
+  slices. The design is `docs/design/home-page.md` and its prototype. This amends `docs/blueprint.md`, which said a
+  stranger who finds the address sees only a login screen.
+- **Its headings are in Outfit,** to match the wordmark. The app itself keeps its three faces.
+- **Its dark theme is deep green,** not the app's navy.
+- **Pages with undecided details stay hidden:** Terms, Privacy, Cancellation and refunds, Contact and grievance,
+  and Report a security problem are written but not live until their blanks are decided and a lawyer has read them.

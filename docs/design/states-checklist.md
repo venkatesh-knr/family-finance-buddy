@@ -43,6 +43,7 @@ real iOS phone are slice 4.9's other half and are not recorded here.
 | Settings | *not found*; the rate list says a failed load differs from an empty one, `SettingsScreen.tsx:87` | n/a | `Problem`, `:433` | not checked: rate typing is owner and partner | S1 |
 | Summary | `SummaryScreen.tsx:91`, `:119`, `:167` | "Nothing shared was spent", `:121`; "Nothing shared has been valued yet", `:169` | `Problem`, `:117`, `:165` | this screen is the contributor's and the viewer's answer, `:110` | L1 |
 | More | not checked | n/a | not checked | the glance withholds figures it cannot honestly show, `MoreScreen.tsx:140` | C2 |
+| Home page (signed out) | not built | not built | not built | n/a | `home-page.md`, roadmap 4.19 |
 | Sign-in | the button's busy state; not checked for a screen reader | n/a | `Problem`, `:100`, `:203`, `:247`, `:384` | n/a | S2 |
 
 ## Charts

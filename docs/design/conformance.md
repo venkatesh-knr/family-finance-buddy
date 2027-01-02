@@ -97,6 +97,10 @@ Screens drawn on boards proposed on 11 December 2026 (`docs/roadmap.md`) that th
 | Recovery: the owner is told, and can help a member sign in again | partial | RecoveryOwner | v0.4 | The notice on Overview is built (`src/features/overview/RecoveryNotices.tsx`). Not built: "Help <name> sign in again" and redeeming its code (slice C). |
 | Holdings: export my investments | built | HoldingsExport | investments | `investments.md` part A: `src/features/holdings/ExportHoldings.tsx` (`#/holdings?export=holdings`), `src/domain/export/holdingsFile.ts`, `src/repo/holdingsExport.ts`. Export beside Import; preview, fresh code, the file; nothing to export. |
 | Holdings: which are ETFs, one lot per purchase | built | BrokerImportShareOrEtf | investments | `investments.md` part C: `src/features/holdings/brokerKinds.ts` and the step in `src/features/holdings/BrokerImport.tsx`, `src/domain/broker/plan.ts`. |
+| Public home page | planned | none (`home-page-prototype.html`) | v0.4 | 4.19, `home-page.md`: what a signed-out visitor sees, leading to Sign in or an invite. PR 2 builds the page, PR 3 the sample app, the calculator and the pages. |
+| Idle lock | planned | IdleLock | v0.4 | 4.12. A warning, then a locked screen that asks for a fresh code; the time is chosen in Settings. Not to be built yet. |
+| New sign-in notice and Recent sign-ins | planned | NewSignIn | v0.4 | 4.13. A notice on Overview, four steps to secure the account, and the sign-ins of the last 90 days. Not to be built yet. |
+| A warning before a private number is saved | planned | TypingWarning | v0.4 | 4.17. A warning that never stops a save, and hints that suggest short names. Not to be built yet. |
 
 ## Departures
 
