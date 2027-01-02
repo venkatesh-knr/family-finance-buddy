@@ -78,6 +78,39 @@ test('HP-I13: by keyboard, a section link puts focus in its section and the phon
   await expect(page.getByRole('button', { name: 'Monthly' })).toBeFocused();
 });
 
+for (const width of [360, 390, 412]) {
+  test(`on a phone ${String(width)}px wide, the floating labels cover nothing in the pictured phone`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await expect(heading(page)).toBeVisible();
+    const over = await page.evaluate(() => {
+      const phone = document.querySelector('.hp-phone')?.getBoundingClientRect();
+      if (phone === undefined) return ['no phone'];
+      return [...document.querySelectorAll('.hp-chip')]
+        .map((chip) => chip.getBoundingClientRect())
+        .filter((c) => c.left < phone.right && c.right > phone.left && c.top < phone.bottom && c.bottom > phone.top)
+        .map((c) => `${String(Math.round(c.left))},${String(Math.round(c.top))}`);
+    });
+    expect(over).toEqual([]);
+  });
+}
+
+test('a section jump draws no ring round the section', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Main' }).or(page.locator('.hp-footer')).getByRole('link', { name: 'Pricing' }).last().press('Enter');
+  await expect(page.locator('#hp-pricing')).toBeFocused();
+  await expect(page.locator('#hp-pricing')).toHaveCSS('outline-style', 'none');
+});
+
+test('on a wide screen the lime strip starts where the page’s content starts', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto('/');
+  const left = (selector: string) => page.locator(selector).first().evaluate((el) => Math.round(el.getBoundingClientRect().left));
+  await expect(heading(page)).toBeVisible();
+  expect(await left('.hp-strip li')).toBe(await left('#hp-features h2'));
+});
+
 test('a person who is not shown a figure does not have it in the page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('group', { name: 'Family member' }).getByRole('button', { name: /Asha/ }).click();

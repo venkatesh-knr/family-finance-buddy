@@ -97,6 +97,9 @@
 .hp-lead { font-size: clamp(1.0625rem, 1.5vw, 1.25rem); color: var(--hp-ink2); margin-top: 1rem !important; }
 .hp-fine { font-size: 0.9375rem; color: var(--hp-mute); margin-top: 1.125rem !important; }
 .hp-raised { background: var(--hp-panel); }
+/* A menu jump puts the keyboard in a section; the ring stays on links and buttons. */
+.hp section:focus,
+.hp section:focus-visible { outline: none; }
 .hp-deep { background: var(--hp-f1); color: var(--hp-cream); }
 .hp-deep p, .hp-deep .hp-lead { color: #dce9e1; }
 
@@ -143,7 +146,7 @@
 .hp-hero-note { display: block; margin-top: 1.25rem; color: var(--hp-fm); font-size: 0.9375rem; }
 .hp-stage { position: relative; perspective: 1100px; display: flex; justify-content: center; align-self: end; }
 .hp-leaf { position: absolute; width: 40rem; left: 50%; top: -0.625rem; transform: translateX(-46%); opacity: 0.9; }
-.hp-lean { position: relative; width: min(19.75rem, 100%); }
+.hp-lean { position: relative; width: min(19.75rem, 100%); flex: none; max-width: 100%; }
 .hp-leaf path { transform-box: fill-box; }
 .hp-leaf .l { transform-origin: 0 100%; animation: hp-grow 1.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .hp-leaf .l2 { animation-delay: 0.25s; }
@@ -208,6 +211,7 @@
 .hp-tabs .on { font-weight: 700; }
 
 /* promises */
+.hp .hp-strip ul { margin-inline: auto; }
 .hp-strip { background: var(--hp-lime); color: #023f33; padding: 1.5rem max(5vw, 1.125rem); }
 .hp .hp-strip ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 .hp-strip li { display: flex; gap: 0.75rem; align-items: center; font-weight: 600; line-height: 1.3; }
@@ -322,6 +326,9 @@
 }
 
 @media (max-width: 47.5rem) {
+  /* On a phone the two labels sit above the phone, so they cover nothing in it. */
+  .hp-stage { flex-wrap: wrap; justify-content: center; gap: 0.625rem; }
+  .hp .hp-chip { position: relative; inset: auto; order: -1; flex: 1 1 9rem; }
   .hp .hp-features { min-height: 0; }
   .hp .hp-features li > button { width: 100%; }
   .hp-feature { position: static; width: 100%; min-height: 0; margin: 0.875rem 0 1.25rem; border-radius: 22px; }

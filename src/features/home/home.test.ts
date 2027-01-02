@@ -17,6 +17,15 @@ describe('the home page’s files', () => {
     expect(all).not.toMatch(/testimonial|trusted by|\bbackups?\b|certified|github/i);
   });
 
+  it('has a title, a text and an image for a shared link, the image being a file of the site', () => {
+    const html = read('../../../index.html');
+    for (const property of ['og:title', 'og:description', 'og:image']) expect(html).toContain(`property="${property}"`);
+    expect(html).toContain('/family-finance-buddy/og-image.png');
+    // A PNG's width and height are the two numbers after its first sixteen bytes.
+    const png = readFileSync(new URL('../../../public/og-image.png', here));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+
   it('HP-I14: stop every animation and transition for a reader who asks for less motion', () => {
     expect(read('home.css')).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*animation: none !important;[\s\S]*transition: none !important;/);
   });

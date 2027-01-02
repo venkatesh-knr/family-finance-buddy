@@ -12,10 +12,10 @@ import '@fontsource/outfit/latin-700.css';
 import './home.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { homeSection } from '../../app/publicRoute.ts';
-import markOnDark from '../../ui/brand/famfinast-mark-on-dark.svg';
-import wordmarkOnDark from '../../ui/brand/famfinast-wordmark-on-dark.svg';
+import markOnForest from '../../ui/brand/famfinast-mark-on-forest.svg';
+import wordmarkOnForest from '../../ui/brand/famfinast-wordmark-on-forest.svg';
 import { Icon, Leaf, PROMISES, type IconName } from './art.tsx';
-import { ENTRIES, EVENTS, HOLDINGS, MONTH, PRIVATE, lakh, rupees } from './sample.ts';
+import { ENTRIES, EVENTS, HOLDINGS, NET_WORTH, PRIVATE, lakh, rupees } from './sample.ts';
 import { CalendarPanel, EntriesPanel, GainsPanel, HoldingsPanel, HomePanel, PhoneOverview, PoliciesPanel, ProjectionPanel } from './panels.tsx';
 
 const NAV = [
@@ -55,9 +55,9 @@ function SectionLink({ id, children, onGo }: { id: string; children: React.React
 function Logo() {
   return (
     <a className="hp-logo" href="#/home" aria-label="famfinast home" onClick={() => { window.scrollTo({ top: 0 }); }}>
-      <img className="hp-logo-mark" src={markOnDark} alt="" />
+      <img className="hp-logo-mark" src={markOnForest} alt="" />
       <i />
-      <img className="hp-logo-word" src={wordmarkOnDark} alt="" />
+      <img className="hp-logo-word" src={wordmarkOnForest} alt="" />
     </a>
   );
 }
@@ -205,8 +205,8 @@ const PEOPLE = [
 
 /** What each person is shown, by the app's own rules: Meera, Arjun, Asha in that order. */
 const SEEN: readonly { readonly what: string; readonly value: string; readonly by: readonly [boolean, boolean, boolean] }[] = [
-  // A contributor's Summary has household totals of spending and holdings, and no income or what was left over.
-  { what: 'What was left over', value: `${rupees(MONTH.cameIn - MONTH.spent)} in December`, by: [true, true, false] },
+  // A contributor's Summary shows what the household holds, so all three see this one.
+  { what: 'All holdings together', value: lakh(NET_WORTH.holdings), by: [true, true, true] },
   { what: 'Shared groceries, by Meera', value: rupees(ENTRIES[1].amount), by: [true, true, false] },
   { what: 'Arjun’s shared fund', value: lakh(HOLDINGS[1].value), by: [true, true, false] },
   { what: 'Asha’s shares', value: lakh(HOLDINGS[6].value), by: [true, true, true] },
@@ -341,7 +341,7 @@ function Pricing() {
     <section className="hp-band" id="hp-pricing">
       <div className="hp-in">
         <h2>One price for the whole household</h2>
-        <p className="hp-lead">Not per person. We earn from subscriptions, never from selling you investments.</p>
+        <p className="hp-lead">Not per person. We will earn from subscriptions, never from selling you investments.</p>
         <p className="hp-fine">Plans, the member limit and billing are planned for launch. Nothing is charged today.</p>
         <div className="hp-billing" role="group" aria-label="Billing">
           <button type="button" aria-pressed={!yearly} onClick={() => { setYearly(false); }}>
