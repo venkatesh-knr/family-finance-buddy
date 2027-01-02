@@ -57,7 +57,7 @@ const HomePage = lazy(() => import('../features/home/HomePage.tsx').then((m) => 
 /** Opened from the home screen, as an installed app, and not in a browser tab. */
 const isInstalled = (): boolean => window.matchMedia('(display-mode: standalone)').matches;
 
-/** What a signed-out visitor sees at the address showing (publicRoute.ts): the home page, Sign in or the invite form. */
+/** What a signed-out visitor sees at the address showing (publicRoute.ts): the home page or one of its pages, Sign in or the invite form. */
 function SignedOut({ email }: { email: string | null }) {
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
@@ -72,10 +72,10 @@ function SignedOut({ email }: { email: string | null }) {
 
   const standalone = isInstalled();
   const page = publicPage(hash, { standalone });
-  if (page === 'home') {
+  if (page !== 'sign-in' && page !== 'join') {
     return (
       <Suspense fallback={<p className="note px-[var(--gutter)] py-11">Starting…</p>}>
-        <HomePage />
+        <HomePage page={page === 'home' ? null : page} />
       </Suspense>
     );
   }

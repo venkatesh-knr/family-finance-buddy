@@ -28,7 +28,7 @@ import {
   type SampleHolding,
 } from './sample.ts';
 
-const CLASS_ICONS = ['fund', 'share', 'deposit', 'retirement'] as const;
+export const CLASS_ICONS = ['fund', 'share', 'deposit', 'retirement'] as const;
 
 export function Panel({ title, aside, children }: { title?: string; aside?: string; children: React.ReactNode }) {
   return (
@@ -44,9 +44,9 @@ export function Panel({ title, aside, children }: { title?: string; aside?: stri
   );
 }
 
-function Row({ icon, tone, name, what, value, note, noteTone }: { icon: IconName; tone: number; name: string; what: string; value: string; note?: string; noteTone?: 'up' | 'down' }) {
-  return (
-    <div className="hp-row">
+export function Row({ icon, tone, name, what, value, note, noteTone, valueTone, onPress }: { icon: IconName; tone: number; name: string; what: string; value: string; note?: string; noteTone?: 'up' | 'down'; valueTone?: 'up'; onPress?: () => void }) {
+  const inside = (
+    <>
       <i className={`hp-tile hp-tint-${String(tone)}`}>
         <Icon name={icon} size={19} />
       </i>
@@ -55,14 +55,21 @@ function Row({ icon, tone, name, what, value, note, noteTone }: { icon: IconName
         <small>{what}</small>
       </span>
       <span className="hp-right">
-        <b>{value}</b>
+        <b className={valueTone === undefined ? '' : `hp-${valueTone}`}>{value}</b>
         {note !== undefined && <small className={noteTone === undefined ? '' : `hp-${noteTone}`}>{note}</small>}
       </span>
-    </div>
+    </>
+  );
+  return onPress === undefined ? (
+    <div className="hp-row">{inside}</div>
+  ) : (
+    <button type="button" className="hp-row" onClick={onPress}>
+      {inside}
+    </button>
   );
 }
 
-function Figure({ label, value, up }: { label: string; value: string; up?: boolean }) {
+export function Figure({ label, value, up }: { label: string; value: string; up?: boolean }) {
   return (
     <div className="hp-figure">
       <span>{label}</span>
@@ -90,7 +97,7 @@ function holdingRow(h: SampleHolding) {
 export function EntriesPanel() {
   return (
     <Panel title="December" aside={`${rupees(MONTH.spent)} spent`}>
-      {ENTRIES.map((e) => (
+      {ENTRIES.slice(0, 4).map((e) => (
         <Row key={e.what} icon={e.icon} tone={1} name={e.what} what={`${e.category} · ${e.day} · ${e.who}${e.private ? ' · private' : ''}`} value={rupees(e.amount)} />
       ))}
     </Panel>
@@ -143,7 +150,7 @@ function EventRows({ count }: { count: number }) {
   return (
     <>
       {EVENTS.slice(0, count).map((e) => (
-        <Row key={e.what} icon="calendar" tone={2} name={e.what} what={`${e.day} · ${e.note}`} value={rupees(e.amount)} note={`in ${String(e.inDays)} days`} />
+        <Row key={e.what} icon={e.icon} tone={2} name={e.what} what={`${e.day} · ${e.note}`} value={rupees(e.amount)} note={`in ${String(e.inDays)} days`} />
       ))}
     </>
   );
@@ -189,9 +196,9 @@ export function ProjectionPanel() {
   );
 }
 
-const DONUT = ['#3752CC', '#066F5C', '#835A00', '#7238B6'] as const;
+export const DONUT = ['#3752CC', '#066F5C', '#835A00', '#7238B6'] as const;
 
-function Donut({ values, label }: { values: readonly number[]; label: string }) {
+export function Donut({ values, label }: { values: readonly number[]; label: string }) {
   const total = values.reduce((a, b) => a + b, 0);
   const around = 289;
   let before = 0;

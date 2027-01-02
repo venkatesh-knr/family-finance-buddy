@@ -279,6 +279,10 @@ the same ones. If one looks wrong, ask; do not assume the list is current.
 
 ## Where the last session stopped
 
+**2 January 2027, later.** Home page PR 2 is merged and deployed. PR 3 (`feat/home-sample`) adds the sample app, the
+calculator, the Security and About pages and the two header and corner fixes; it waits for the owner to merge. The five
+other pages are drafts in `docs/drafts/site`, off the site until their blanks are decided and a lawyer has read them.
+
 **2 January 2027.** The public home page (roadmap 4.19) comes next, from `SampleDoc/Roadmap/home-page-prompt.md`: three
 PRs, waiting for the owner after each. PR 1 is the design, PR 2 (`feat/home-page`) the page; PR 3, the sample app,
 the calculator and the pages, comes next. Also that day: backups run from the private repository and a restore drill

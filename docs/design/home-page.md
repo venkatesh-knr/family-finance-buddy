@@ -21,7 +21,8 @@ invite**. There is no public sign-up. The page reads and writes nothing in the d
 | Signed out, any app address such as `#/money` | Sign in, then that screen |
 | `#/sign-in` | Sign in |
 | `#/join` | The existing invite form |
-| Signed in | The app as before; `#/home` goes to their first screen |
+| Signed out, `#/security` or `#/about` (also in the installed app) | That page |
+| Signed in | The app as before; `#/home`, `#/security` and `#/about` go to their first screen |
 | Installed app (`display-mode: standalone`) | Sign in |
 | After signing out | Sign in |
 | A half-finished sign-in (authenticator or recovery step) | That step, never the home page |

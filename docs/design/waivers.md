@@ -100,5 +100,3 @@ suites (`scripts/lib/sql-tap.mjs`), and counts a file only when its own assertio
 ## home-page.md
 
 - HP-I5 — no test: a half-signed-in session needs a live account; `src/app/App.tsx` returns the step before any public page is looked at — 2027-01-02
-- HP-I16 — not built: the pages and the calculator are PR 3 of docs/design/home-page.md — 2027-01-02
-- HP-I17 — not built: the pages and the calculator are PR 3 of docs/design/home-page.md — 2027-01-02
