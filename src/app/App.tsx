@@ -350,7 +350,7 @@ function SignedIn({
         the ones they want.
       */}
       <nav
-        className={`inset-safe-x mx-auto mb-4.5 ${subTitle === null && screen !== 'holding' ? 'flex' : 'hide-narrow-flex'} ${screen === 'overview' ? 'max-w-wide' : 'max-w-app'} items-center justify-between gap-3 scroll-x`}
+        className={`inset-safe-x mx-auto mb-4.5 ${subTitle === null && screen !== 'holding' ? 'flex' : 'hide-narrow-flex'} max-w-app items-center justify-between gap-3 scroll-x`}
       >
         {/*
           Hidden on a phone, where the bar at the bottom does this job under
@@ -380,14 +380,9 @@ function SignedIn({
         <HouseholdSwitcher />
       </nav>
 
-      {/*
-        One measure for reading and one for a grid of blocks. 880px is right for a
-        column with a table or a form in it, and it is why every screen was a
-        single column with the rest of a laptop empty. Only Overview is a grid of
-        independent blocks; the nav takes the same width so the two line up.
-      */}
+      {/* One width for every screen, Overview included, so the tabs stay put from one to the next. */}
       <main
-        className={`inset-safe-x inset-safe-bottom mx-auto ${screen === 'overview' ? 'max-w-wide' : 'max-w-app'} pb-nav`}
+        className={`inset-safe-x inset-safe-bottom mx-auto max-w-app pb-nav`}
       >
         {screen === 'fire' && (
           <FireScreen

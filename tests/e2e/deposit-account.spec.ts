@@ -34,11 +34,14 @@ async function addAccount(page: Page, name: string) {
   await expect(form).toHaveCount(0, { timeout: 20_000 });
 }
 
+// A maturity that is always ahead: a deposit that has paid out is not offered a first reading, so a fixed date fails once it passes.
+const stillRunning = `${new Date().getFullYear() + 1}-12-31`;
+
 test('a deposit offers where its principal came from and where its maturity goes, both optional', async ({ page }) => {
   test.setTimeout(120_000);
   await addAccount(page, testName('fd-paid'));
   const form = await openFixedForm(page);
-  await typeTerms(page, form, { name: testName('fd-offer'), amount: '100000', rate: '7.5', starts: '2026-01-01', matures: '2027-01-01', declineFirstReading: true });
+  await typeTerms(page, form, { name: testName('fd-offer'), amount: '100000', rate: '7.5', starts: '2026-01-01', matures: stillRunning, declineFirstReading: true });
   const paidFrom = form.getByRole('combobox', { name: /Paid from/ });
   const maturity = form.getByRole('combobox', { name: /Maturity paid into/ });
   await expect(paidFrom).toBeVisible({ timeout: 20_000 });
