@@ -8,7 +8,7 @@ and nowhere else.
 |---|---|---|
 | `backup` | nightly, 02:00 India time | dumps, checks the size, encrypts, stores a release, prunes to 7 daily, 4 weekly, 12 monthly |
 | `restore-drill` | 3rd of each month | restores the live data into a local stack, compares row counts, runs the policy suite |
-| `health` | daily, 08:30 India time | site, last backup under 26 hours, last price fetch under 2 days; opens an issue |
+| `health` | daily, 08:30 India time | site, last backup under 26 hours, last price fetch under 35 days (only if a holding has a feed); opens an issue |
 
 The code they run is this repository's, at the one commit the variable `APP_COMMIT` names.
 

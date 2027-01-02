@@ -3,14 +3,14 @@ import { checkHealth } from './lib/health.mjs';
 
 /**
  * The scheduled health check's verdict (docs/roadmap.md slice 4.7): the site answers, the last backup is under 26
- * hours old, the last price fetch is under 2 days old. The clock is passed in. Known answers at the boundaries,
+ * hours old, and, when any holding is priced by a feed, the last price fetch is under 35 days old. The clock is passed in. Known answers at the boundaries,
  * and the cases where a reading is missing, because a missing reading is a failure and not a pass.
  */
 
 const NOW = new Date('2026-12-12T03:00:00Z');
 const hoursAgo = (h) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
 
-const good = { siteStatus: 200, siteHasApp: true, lastBackupAt: hoursAgo(6.5), lastPriceFetchAt: hoursAgo(20) };
+const good = { siteStatus: 200, siteHasApp: true, lastBackupAt: hoursAgo(6.5), lastPriceFetchAt: hoursAgo(20), pricedByFeed: 3 };
 
 describe('checkHealth', () => {
   it('is healthy when all three hold', () => {
@@ -23,10 +23,19 @@ describe('checkHealth', () => {
     expect(r.problems).toEqual(['The last backup is 26 hours old; it should be under 26.']);
   });
 
-  it('accepts a price fetched exactly 48 hours ago and refuses one a minute older', () => {
-    expect(checkHealth({ ...good, lastPriceFetchAt: hoursAgo(48) }, NOW).ok).toBe(true);
-    const r = checkHealth({ ...good, lastPriceFetchAt: new Date(NOW.getTime() - (48 * 60 + 1) * 60_000).toISOString() }, NOW);
-    expect(r.problems).toEqual(['The last price fetch is 48 hours old; it should be under 48.']);
+  it('accepts a price fetched exactly 35 days ago and refuses one a minute older', () => {
+    expect(checkHealth({ ...good, lastPriceFetchAt: hoursAgo(35 * 24) }, NOW).ok).toBe(true);
+    const r = checkHealth({ ...good, lastPriceFetchAt: new Date(NOW.getTime() - (35 * 24 * 60 + 1) * 60_000).toISOString() }, NOW);
+    expect(r.problems).toEqual(['The last price fetch is 35 days old; it should be under 35.']);
+  });
+
+  it('does not ask about prices when no holding is priced by a feed, since nothing can be fetched', () => {
+    expect(checkHealth({ ...good, pricedByFeed: 0, lastPriceFetchAt: null }, NOW)).toEqual({ ok: true, problems: [] });
+    expect(checkHealth({ ...good, pricedByFeed: 0, lastPriceFetchAt: hoursAgo(5000) }, NOW).ok).toBe(true);
+  });
+
+  it('still asks about prices when it could not tell whether any holding has a feed', () => {
+    expect(checkHealth({ ...good, pricedByFeed: null, lastPriceFetchAt: null }, NOW).problems).toEqual(['No price fetch could be found.']);
   });
 
   it('refuses a site that does not answer 200', () => {
@@ -48,7 +57,7 @@ describe('checkHealth', () => {
   });
 
   it('reports every problem, not only the first', () => {
-    const r = checkHealth({ siteStatus: 500, siteHasApp: false, lastBackupAt: null, lastPriceFetchAt: hoursAgo(100) }, NOW);
+    const r = checkHealth({ siteStatus: 500, siteHasApp: false, lastBackupAt: null, lastPriceFetchAt: hoursAgo(1000), pricedByFeed: 1 }, NOW);
     expect(r.problems).toHaveLength(3); // the site, the backup, the price: a 500 is one problem, not also "not the app"
   });
 

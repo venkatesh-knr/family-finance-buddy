@@ -59,8 +59,9 @@ household reset, say), run `backup` by hand with **accept_smaller** ticked. An e
 ## The daily health check
 
 `ops/backups-repo/.github/workflows/health.yml` (slice 4.7) looks every morning, India time, at three things that
-fail quietly: the site answers and is the app; the newest backup is under 26 hours old; the newest non-manual price
-row was fetched under 2 days ago (the only thing it reads from the database: a time, never a figure). A failure
+fail quietly: the site answers and is the app; the newest backup is under 26 hours old; if any holding is priced by a
+feed, the newest non-manual price row was fetched under 35 days ago (prices are fetched only when someone presses
+refresh on Holdings). It reads a time and a count from the database, never a figure. A failure
 opens **one** issue labelled `health` in the private repository, and the next failing run comments on it; a healthy
 run closes it. The issue is the alert, which reaches your email through GitHub, so make sure notifications for that
 repository are on.

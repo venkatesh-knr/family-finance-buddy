@@ -14,12 +14,13 @@ const verdict = checkHealth(
     siteHasApp: process.env.SITE_HAS_APP === 'true',
     lastBackupAt: text(process.env.LAST_BACKUP_AT),
     lastPriceFetchAt: text(process.env.LAST_PRICE_FETCH_AT),
+    pricedByFeed: num(process.env.PRICED_BY_FEED),
   },
   new Date(),
 );
 
 if (verdict.ok) {
-  console.log('  ✓ The site answers, the last backup and the last price fetch are recent.');
+  console.log('  ✓ The site answers, the last backup is recent, and prices are recent or nothing is priced by a feed.');
   process.exit(0);
 }
 for (const p of verdict.problems) console.log(`::error::${p}`);
