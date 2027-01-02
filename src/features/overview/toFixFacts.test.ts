@@ -8,16 +8,26 @@ describe('toFixFacts', () => {
     const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [
-        { holdingId: 'h1', lastRead: '2026-12-02' },
+        { holdingId: 'h1', lastRead: '2026-10-20' },
         { holdingId: 'h2', lastRead: '2026-10-01' },
       ],
       holdingName: name,
       policies: [],
     });
     expect(facts.staleHoldings).toEqual([
-      { id: 'h1', name: 'Axis Bluechip', daysOld: 9 },
+      { id: 'h1', name: 'Axis Bluechip', daysOld: 52 },
       { id: 'h2', name: 'Gold 22K', daysOld: 71 },
     ]);
+  });
+
+  it('leaves out a price that is behind a future-dated reading and not old by today', () => {
+    const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
+      today: '2026-12-11',
+      stale: [{ holdingId: 'h1', lastRead: '2026-12-02' }, { holdingId: 'h2', lastRead: '2027-08-31' }],
+      holdingName: name,
+      policies: [],
+    });
+    expect(facts.staleHoldings).toEqual([]);
   });
 
   it('lists live policies with no renewal date, and neither a lapsed one nor one that has a date', () => {
@@ -51,9 +61,9 @@ describe('toFixFacts', () => {
     const facts = toFixFacts({ money: { unclosedMonths: [], cardsMissingStatement: [] },
       today: '2026-12-11',
       stale: [
-        { holdingId: 'a', lastRead: '2026-12-02' },
-        { holdingId: 'b', lastRead: '2026-12-02' },
-        { holdingId: 'c', lastRead: '2026-12-02' },
+        { holdingId: 'a', lastRead: '2026-10-20' },
+        { holdingId: 'b', lastRead: '2026-10-20' },
+        { holdingId: 'c', lastRead: '2026-10-20' },
       ],
       holdingName: (id) => (id === 'c' ? 'Gold 22K · Asha' : id === 'a' ? 'Axis Bluechip · Venkatesh' : 'Axis Bluechip · Asha'),
       policies: [],
