@@ -7,6 +7,7 @@
 
 import type { CalendarEvent, EventKind } from '../../domain/calendar.ts';
 import { addDays, formatShortDate, type IsoDate } from '../../lib/dates.ts';
+import { money, type Money } from '../../lib/money.ts';
 import type { AppScreen } from '../../domain/access.ts';
 
 /** The chips, in the order the board draws them. */
@@ -148,6 +149,54 @@ export function agenda(events: readonly CalendarEvent[], today: IsoDate): readon
     });
   }
   return sections;
+}
+
+/** One side of the next seven days: how many, what they come to in the household's currency, and each other currency on its own. */
+export interface WeekSide {
+  readonly count: number;
+  readonly base: Money;
+  readonly others: readonly Money[];
+}
+
+export interface WeekAhead {
+  readonly toPay: WeekSide;
+  readonly expected: WeekSide;
+  /** Every overdue event given, however old: none of them is in either side. */
+  readonly overdue: number;
+  /** Expected less to pay, in the household's currency only (CAL-I5). */
+  readonly net: Money;
+  /** Events in either side that carry no figure, so the totals leave them out. */
+  readonly withoutAmount: number;
+}
+
+/**
+ * The strip over the agenda (the CalendarSummaryReminders board): today and the six days after it, the same days as *This week*. Premiums and
+ * payments are to pay; expected money, coupons and maturities are expected. A deposit that renews, by assumption or by its own setting, brings no money, so it is neither.
+ */
+export function weekAhead(events: readonly CalendarEvent[], baseCurrency: string): WeekAhead {
+  const week = events.filter((event) => !event.overdue && event.daysAway < WEEK_DAYS);
+  const side = (list: readonly CalendarEvent[]): WeekSide => {
+    const totals = new Map<string, bigint>();
+    for (const { amount } of list) {
+      if (amount !== null) totals.set(amount.currency, (totals.get(amount.currency) ?? 0n) + amount.minor);
+    }
+    return {
+      count: list.length,
+      base: money(totals.get(baseCurrency) ?? 0n, baseCurrency),
+      others: [...totals].filter(([currency]) => currency !== baseCurrency).map(([currency, minor]) => money(minor, currency)),
+    };
+  };
+  const out = week.filter((event) => event.kind === 'payment' || event.kind === 'policy');
+  const into = week.filter((event) => event.kind === 'expected' || event.kind === 'coupon' || (event.kind === 'matures' && event.projected !== true && event.renewsItself !== true));
+  const toPay = side(out);
+  const expected = side(into);
+  return {
+    toPay,
+    expected,
+    overdue: events.filter((event) => event.overdue).length,
+    net: money(expected.base.minor - toPay.base.minor, baseCurrency),
+    withoutAmount: [...out, ...into].filter((event) => event.amount === null).length,
+  };
 }
 
 /** The months a longer view adds, as the board says them: "February to April". */

@@ -44,6 +44,8 @@ export interface CalendarEvent {
   readonly renews?: boolean;
   /** A deposit's maturity that is an assumed renewal of the bank's, not a term the bank has made. */
   readonly projected?: boolean;
+  /** A deposit set to renew itself: at this maturity the money stays in the deposit. */
+  readonly renewsItself?: boolean;
 }
 
 interface Owned {
@@ -176,7 +178,7 @@ export function calendarEvents(input: {
         const last = [source.position.maturity, ...source.position.renewals.map((renewal) => renewal.maturity)].sort().pop() as IsoDate;
         push({ ...origin, day: last, kind: 'matures', amount: view.maturityValue });
       } else if (view.nextMaturity !== null && inWindow(view.nextMaturity)) {
-        push({ ...origin, day: view.nextMaturity, kind: 'matures', amount: view.maturityValue, ...(view.projected ? { projected: true } : {}) });
+        push({ ...origin, day: view.nextMaturity, kind: 'matures', amount: view.maturityValue, ...(view.projected ? { projected: true } : {}), ...(source.position.autoRenew ? { renewsItself: true } : {}) });
       }
       continue;
     }

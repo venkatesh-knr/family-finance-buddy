@@ -265,6 +265,21 @@ test.describe('at 375px and 200% text', () => {
   });
 });
 
+test('the next seven days are summed over the agenda, follow the chip chosen, and hide with amounts', async ({ page }) => {
+  await openCalendar(page);
+  const strip = page.getByRole('region', { name: 'Next 7 days' });
+  await expect(strip).toContainText(/To pay · [1-9]/);
+  await expect(strip).toContainText(/Expected · \d+/);
+  await expect(strip).toContainText(/Overdue\s*[1-9]/);
+  await expect(strip).toContainText(/Net expected\s*[+−-]?₹/);
+
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Money expected' }).click();
+  await expect(strip).toContainText('To pay · 0');
+
+  await page.getByRole('button', { name: /Amounts shown/ }).click();
+  await expect(strip).not.toContainText(/₹\s*[\d]/);
+});
+
 /**
  * A card's payment due (docs/design/calendar.md section 9, question 5). A card statement is a PDF and cannot be given to the import here, so the card and the dues it would write are
  * written through the API as the signed-in owner, with the policies that apply: the import's own writing is held by `statementImport` and the pgTAP file, and what is read back and drawn
